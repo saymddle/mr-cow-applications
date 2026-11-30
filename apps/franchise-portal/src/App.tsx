@@ -13,6 +13,7 @@ import type { AppConfig } from "./config";
 import { allFranchiseItems, franchiseNav } from "./nav";
 import { plannedScreens } from "./screens/planned";
 import { IdentifyScreen } from "./screens/Identify";
+import { LoyaltyScreen } from "./screens/Loyalty";
 import { TodayScreen } from "./screens/Today";
 
 const Link: ShellLink = ({ to, children, ...rest }) => <RouterLink to={to} {...rest}>{children}</RouterLink>;
@@ -95,6 +96,10 @@ function Portal() {
         <Route path="identify" element={
           <Guard membership={membership} activeLocationId={activeLocationId} item={allFranchiseItems.find((i) => i.to === "/identify")!}>
             <IdentifyScreen organizationId={organization.organization.id} locationId={activeLocationId!} membership={membership!} />
+          </Guard>} />
+        <Route path="loyalty" element={
+          <Guard membership={membership} activeLocationId={activeLocationId} item={allFranchiseItems.find((i) => i.to === "/loyalty")!}>
+            <LoyaltyScreen organizationId={organization.organization.id} locationId={activeLocationId!} membership={membership!} />
           </Guard>} />
         {plannedScreens.map((p) => {
           const item = allFranchiseItems.find((i) => i.to === p.path)!;

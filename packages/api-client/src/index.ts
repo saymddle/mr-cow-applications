@@ -140,6 +140,15 @@ export function createTogivaClient(options: TogivaClientOptions) {
           call(raw.POST("/v1/organizations/{organizationId}/loyalty/adjustments/{adjustmentId}/decision", { params: { path: { organizationId, adjustmentId } }, body })),
       },
     },
+    /** Store staff: find a member by number, the store's loyalty activity, and missing-points claims. */
+    store: {
+      member: (organizationId: string, locationId: string, membershipNumber: string) =>
+        call(raw.GET("/v1/organizations/{organizationId}/locations/{locationId}/loyalty/members/{membershipNumber}", { params: { path: { organizationId, locationId, membershipNumber } } })),
+      activity: (organizationId: string, locationId: string, query: { cursor?: string; limit?: number } = {}) =>
+        call(raw.GET("/v1/organizations/{organizationId}/locations/{locationId}/loyalty/activity", { params: { path: { organizationId, locationId }, query } })),
+      missingPoints: (organizationId: string, locationId: string, body: RequestBodyOf<"requestMissingPoints">) =>
+        call(raw.POST("/v1/organizations/{organizationId}/locations/{locationId}/loyalty/missing-points", { params: { path: { organizationId, locationId } }, body })),
+    },
     /** Staff at the counter: identify a member by their four-digit code, then apply what they hold. */
     checkout: {
       lookup: (organizationId: string, locationId: string, body: RequestBodyOf<"lookupConnectionCode">) =>

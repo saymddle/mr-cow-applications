@@ -3,7 +3,7 @@ import type { TogivaApiError } from "@mrcow/api-client";
 import { hasOrganizationPermission, useSession } from "@mrcow/auth";
 import type { AdjustmentRequestSummary, LoyaltyProgramAdmin, ProgramSettingsRequest, StaffMembership } from "@mrcow/shared-types";
 import { Button, Card, EmptyState, ErrorState, Field, LoadingState, PageHeader, StatusPill, Table, useToast } from "@mrcow/ui";
-import { asApiError, Check, errorText, Select } from "./forms";
+import { asApiError, Check, errorText, money, Select } from "./forms";
 
 type Component = ProgramSettingsRequest["eligibleAmountInclude"][number];
 const COMPONENTS: { key: Component; label: string }[] = [
@@ -173,12 +173,17 @@ function Corrections({ organizationId }: { organizationId: string }) {
         : !rows ? <LoadingState label="Loading corrections" />
         : (
           <Table rows={rows} rowKey={(r) => r.id}
-            empty={<EmptyState title="Nothing to review">Requests from stores (for example, a forgotten code) show up here.</EmptyState>}
+            empty={<EmptyState title="Nothing to review">Missing points requests from stores, and other corrections, show up here.</EmptyState>}
             columns={[
               { key: "when", header: "Asked", render: (r) => new Date(r.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) },
               { key: "member", header: "Member", render: (r) => r.membershipNumber },
               { key: "points", header: "Points", align: "right", render: (r) => `${r.points > 0 ? "+" : ""}${r.points.toLocaleString("en-US")}` },
-              { key: "reason", header: "Reason", render: (r) => r.reason },
+              { key: "store", header: "Store", render: (r) => r.locationName ?? "Corporate" },
+              { key: "reason", header: "Reason", render: (r) => r.kind === "missing_purchase" ? (
+                <>Missing points: order {r.orderReference}, {r.purchasedOn ? new Date(`${r.purchasedOn}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}
+                  {r.purchaseAmountMinor ? `, ${money(r.purchaseAmountMinor)} food and drink` : ""}
+                  {r.reason.includes(". ") ? <><br /><span className="ui-muted small">{r.reason.slice(r.reason.indexOf(". ") + 2)}</span></> : null}</>
+              ) : r.reason },
               { key: "act", header: "", render: (r) => r.requestedBy === me ? <span className="ui-muted small">Your request</span> : (
                 <div className="ui-row">
                   <Button size="sm" loading={busy === r.id} disabled={busy !== null} onClick={() => void decide(r, "approve")}>Approve</Button>
