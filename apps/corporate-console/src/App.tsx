@@ -10,7 +10,9 @@ import type { StaffMembership } from "@mrcow/shared-types";
 import { Button, EmptyState, ErrorState, LoadingState, SidebarShell, ToastProvider, type ShellLink } from "@mrcow/ui";
 import type { AppConfig } from "./config";
 import { allCorporateItems, corporateNav } from "./nav";
+import { CatalogScreen } from "./screens/Catalog";
 import { LocationsScreen } from "./screens/Locations";
+import { LoyaltyScreen } from "./screens/Loyalty";
 import { OverviewScreen } from "./screens/Overview";
 import { plannedScreens } from "./screens/planned";
 
@@ -76,6 +78,8 @@ function Console() {
       <Routes>
         <Route index element={<OverviewScreen membership={membership!} />} />
         <Route path="locations" element={<Guard membership={membership} path="/locations"><LocationsScreen organizationId={org.id} /></Guard>} />
+        <Route path="loyalty" element={<Guard membership={membership} path="/loyalty"><LoyaltyScreen organizationId={org.id} currency={org.defaultCurrency} membership={membership!} /></Guard>} />
+        <Route path="rewards" element={<Guard membership={membership} path="/rewards"><CatalogScreen organizationId={org.id} membership={membership!} /></Guard>} />
         {plannedScreens.map((p) => (
           <Route key={p.path} path={p.path.slice(1)} element={<Guard membership={membership} path={p.path}>{p.element}</Guard>} />
         ))}

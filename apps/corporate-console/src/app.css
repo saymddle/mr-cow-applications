@@ -11,3 +11,14 @@
 .card-title { margin: 0 0 10px; font-size: 1rem; font-weight: 800; }
 .small { font-size: .85rem; margin: 10px 0 0; }
 .plain-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.ui-field select { font: inherit; color: var(--t-text); background: var(--t-surface); border: var(--t-border-width, 1px) solid var(--t-line); border-radius: var(--t-radius-sm); min-height: 48px; padding: 10px 14px; width: 100%; }
+.ui-field select:focus-visible { outline: 3px solid var(--t-focus); outline-offset: 1px; }
+.check-group { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.check-group legend { font-family: var(--t-font-ui); font-weight: 700; font-size: .9rem; margin-bottom: 6px; padding: 0; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--t-primary); }
+.section-head, .program-head { justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.section-head .card-title, .program-head .card-title { margin: 0; }
+.settings-form { max-width: 560px; margin-top: 16px; }
+.form-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.cell-note { display: block; margin-top: 4px; }

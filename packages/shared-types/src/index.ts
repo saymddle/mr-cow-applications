@@ -52,6 +52,12 @@ export type OrderItem = NonNullable<MemberOrder["reward"]>;
 export type AddOrderItemRequest = RequestBodyOf<"addOrderItem">;
 export type CheckoutOrder = ResponseOf<"getCheckoutOrder">;
 export type AdjustmentRequestSummary = ResponseOf<"requestAdjustment">;
+export type LoyaltyProgramAdmin = NonNullable<ResponseOf<"getProgramSettings">["program"]>;
+export type ProgramSettingsRequest = RequestBodyOf<"updateProgramSettings">;
+export type RewardAdmin = ResponseOf<"createReward">;
+export type RewardInput = RequestBodyOf<"createReward">;
+export type DealAdmin = ResponseOf<"createDeal">;
+export type DealInput = RequestBodyOf<"createDeal">;
 export type HealthResponse = ResponseOf<"health">;
 
 /** Error envelope every TOGIVA Core error response uses. */
