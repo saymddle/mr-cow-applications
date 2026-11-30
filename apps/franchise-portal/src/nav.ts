@@ -12,8 +12,7 @@ export const franchiseNav: Section[] = [
     label: "Store",
     items: [
       { to: "/", label: "Today", icon: "store" },
-      { to: "/identify", label: "Identify customer", icon: "code", anyOf: ["customer.identify", "connection.associate"], scope: "location" },
-      { to: "/redemptions", label: "Verify rewards", icon: "gift", anyOf: ["rewards.redeem.verify"], scope: "location" },
+      { to: "/identify", label: "Identify customer", icon: "code", anyOf: ["customer.identify"], scope: "location" },
       { to: "/transactions", label: "Transactions", icon: "receipt", anyOf: ["transactions.read"], scope: "location" },
     ],
   },

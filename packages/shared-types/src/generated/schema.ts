@@ -267,6 +267,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/organizations/{organizationId}/deals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deals the member can use, with per-member eligibility
+         * @description Running deals for all members plus the member's own unexpired sign-up gifts. Deals cost no points. Pass locationId to evaluate store availability.
+         */
+        get: operations["listDeals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/organizations/{organizationId}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reward and deal held on the member's order
+         * @description Shown under the four-digit code. Holds that expired or were applied are not included.
+         */
+        get: operations["getMyOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/organizations/{organizationId}/order/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a reward or deal to the order (one of each)
+         * @description A reward's points are taken at once and returned if the hold expires or is removed. A cashier applies held items after identifying the member with the four-digit code. Idempotent per idempotencyKey: a retry returns the same item with 200.
+         */
+        post: operations["addOrderItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/organizations/{organizationId}/order/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a held reward or deal; a reward's points come back */
+        delete: operations["removeOrderItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/organizations/{organizationId}/redemptions": {
         parameters: {
             query?: never;
@@ -274,56 +351,37 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's redemptions, newest first */
+        /** The caller's reward redemptions, newest first */
         get: operations["listMyRedemptions"];
         put?: never;
-        /**
-         * Reserve points for a reward and get a redemption token
-         * @description Debits the points immediately and returns a high-entropy token (never the four-digit connection code) for the cashier. Unused tokens expire after the reward's TTL and the points are returned. Idempotent per idempotencyKey: a retry returns the same redemption with 200.
-         */
-        post: operations["issueRedemption"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/me/organizations/{organizationId}/redemptions/{redemptionId}": {
+    "/v1/organizations/{organizationId}/locations/{locationId}/connection-reservations/{reservationId}/order": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Show an unused redemption token again */
-        get: operations["getMyRedemption"];
+        /**
+         * Rewards and deals the identified member has held for this store
+         * @description Call after lookupConnectionCode. Only the cashier holding the reservation can read it, while the reservation is live or up to 30 minutes after the order was linked.
+         */
+        get: operations["getCheckoutOrder"];
         put?: never;
         post?: never;
-        /** Cancel an unused redemption and get the points back */
-        delete: operations["cancelMyRedemption"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/organizations/{organizationId}/locations/{locationId}/redemptions/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Check a customer's reward token without using it */
-        post: operations["verifyRedemption"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/organizations/{organizationId}/locations/{locationId}/redemptions/complete": {
+    "/v1/organizations/{organizationId}/locations/{locationId}/connection-reservations/{reservationId}/order/items/{itemId}/apply": {
         parameters: {
             query?: never;
             header?: never;
@@ -332,8 +390,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark a reward as handed over (exactly once) */
-        post: operations["completeRedemption"];
+        /**
+         * Mark a held reward or deal as applied to this checkout (exactly once)
+         * @description The cashier rings the reward or deal into the POS, then calls this. Concurrent calls serialize: one succeeds, the rest get order_item_unavailable.
+         */
+        post: operations["applyOrderItem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -408,7 +469,7 @@ export interface components {
         ApiError: {
             error: {
                 /** @enum {string} */
-                code: "unauthenticated" | "forbidden" | "not_found" | "validation_failed" | "conflict" | "rate_limited" | "idempotency_conflict" | "membership_required" | "location_not_participating" | "connection_code_invalid" | "connection_code_expired" | "connection_code_already_used" | "connection_code_locked_out" | "connection_code_reservation_expired" | "connection_code_not_reserved_by_you" | "connection_code_space_exhausted" | "order_already_associated" | "loyalty_program_unavailable" | "insufficient_points" | "reward_unavailable" | "redemption_invalid" | "redemption_expired" | "redemption_already_completed" | "redemption_wrong_location" | "internal_error";
+                code: "unauthenticated" | "forbidden" | "not_found" | "validation_failed" | "conflict" | "rate_limited" | "idempotency_conflict" | "membership_required" | "location_not_participating" | "connection_code_invalid" | "connection_code_expired" | "connection_code_already_used" | "connection_code_locked_out" | "connection_code_reservation_expired" | "connection_code_not_reserved_by_you" | "connection_code_space_exhausted" | "order_already_associated" | "loyalty_program_unavailable" | "insufficient_points" | "reward_unavailable" | "deal_unavailable" | "order_slot_taken" | "order_item_unavailable" | "internal_error";
                 message: string;
                 requestId?: string;
                 details?: unknown;
@@ -1502,12 +1563,10 @@ export interface operations {
             };
         };
     };
-    listMyRedemptions: {
+    listDeals: {
         parameters: {
             query?: {
-                cursor?: string;
-                limit?: number;
-                status?: "issued" | "completed" | "expired" | "cancelled" | "reversed";
+                locationId?: string;
             };
             header?: never;
             path: {
@@ -1527,30 +1586,25 @@ export interface operations {
                         items: {
                             /** Format: uuid */
                             id: string;
-                            /** Format: uuid */
-                            rewardId: string;
-                            /** Format: uuid */
-                            locationId: string;
+                            name: string;
+                            description: string | null;
+                            imageRef: string | null;
                             /** @enum {string} */
-                            status: "issued" | "completed" | "expired" | "cancelled" | "reversed";
-                            pointsCost: number;
+                            dealType: "free_item" | "fixed_price" | "amount_off" | "percent_off";
+                            amountMinor: number | null;
+                            percentOff: number | null;
+                            currency: string | null;
+                            minPurchaseMinor: number;
+                            welcomeGift: boolean;
                             /** Format: date-time */
-                            expiresAt: string;
-                            rewardName: string;
-                            /** Format: date-time */
-                            completedAt: string | null;
+                            expiresAt: string | null;
+                            locationIds: string[] | null;
+                            eligibility: {
+                                eligible: boolean;
+                                reasons: ("not_available_at_location" | "limit_reached" | "not_yet_available" | "expired" | "already_used")[];
+                            } | null;
                         }[];
-                        nextCursor: string | null;
                     };
-                };
-            };
-            /** @description loyalty_program_unavailable */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description unauthenticated */
@@ -1573,7 +1627,102 @@ export interface operations {
             };
         };
     };
-    issueRedemption: {
+    getMyOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        reward: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "reward" | "deal";
+                            /** Format: uuid */
+                            refId: string;
+                            name: string;
+                            /** Format: uuid */
+                            locationId: string;
+                            /** @enum {string} */
+                            status: "held" | "applied" | "released" | "expired";
+                            pointsCost: number;
+                            /** Format: date-time */
+                            holdExpiresAt: string;
+                            /** Format: date-time */
+                            appliedAt: string | null;
+                            deal: {
+                                /** @enum {string} */
+                                dealType: "free_item" | "fixed_price" | "amount_off" | "percent_off";
+                                amountMinor: number | null;
+                                percentOff: number | null;
+                                currency: string | null;
+                                minPurchaseMinor: number;
+                            } | null;
+                            posDiscountRef: string | null;
+                        } | null;
+                        deal: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "reward" | "deal";
+                            /** Format: uuid */
+                            refId: string;
+                            name: string;
+                            /** Format: uuid */
+                            locationId: string;
+                            /** @enum {string} */
+                            status: "held" | "applied" | "released" | "expired";
+                            pointsCost: number;
+                            /** Format: date-time */
+                            holdExpiresAt: string;
+                            /** Format: date-time */
+                            appliedAt: string | null;
+                            deal: {
+                                /** @enum {string} */
+                                dealType: "free_item" | "fixed_price" | "amount_off" | "percent_off";
+                                amountMinor: number | null;
+                                percentOff: number | null;
+                                currency: string | null;
+                                minPurchaseMinor: number;
+                            } | null;
+                            posDiscountRef: string | null;
+                        } | null;
+                    };
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description membership_required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    addOrderItem: {
         parameters: {
             query?: never;
             header?: never;
@@ -1585,8 +1734,10 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    kind: "reward" | "deal";
                     /** Format: uuid */
-                    rewardId: string;
+                    refId: string;
                     /** Format: uuid */
                     locationId: string;
                     idempotencyKey: string;
@@ -1603,20 +1754,33 @@ export interface operations {
                     "application/json": {
                         /** Format: uuid */
                         id: string;
+                        /** @enum {string} */
+                        kind: "reward" | "deal";
                         /** Format: uuid */
-                        rewardId: string;
+                        refId: string;
+                        name: string;
                         /** Format: uuid */
                         locationId: string;
                         /** @enum {string} */
-                        status: "issued" | "completed" | "expired" | "cancelled" | "reversed";
-                        token: string;
+                        status: "held" | "applied" | "released" | "expired";
                         pointsCost: number;
                         /** Format: date-time */
-                        expiresAt: string;
+                        holdExpiresAt: string;
+                        /** Format: date-time */
+                        appliedAt: string | null;
+                        deal: {
+                            /** @enum {string} */
+                            dealType: "free_item" | "fixed_price" | "amount_off" | "percent_off";
+                            amountMinor: number | null;
+                            percentOff: number | null;
+                            currency: string | null;
+                            minPurchaseMinor: number;
+                        } | null;
+                        posDiscountRef: string | null;
                     };
                 };
             };
-            /** @description loyalty_program_unavailable, insufficient_points, reward_unavailable */
+            /** @description loyalty_program_unavailable, insufficient_points, reward_unavailable, deal_unavailable, order_slot_taken */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1672,85 +1836,13 @@ export interface operations {
             };
         };
     };
-    getMyRedemption: {
+    removeOrderItem: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 organizationId: string;
-                redemptionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                        /** Format: uuid */
-                        rewardId: string;
-                        /** Format: uuid */
-                        locationId: string;
-                        /** @enum {string} */
-                        status: "issued" | "completed" | "expired" | "cancelled" | "reversed";
-                        token: string;
-                        pointsCost: number;
-                        /** Format: date-time */
-                        expiresAt: string;
-                    };
-                };
-            };
-            /** @description redemption_invalid, redemption_expired */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description membership_required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description not_found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    cancelMyRedemption: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                redemptionId: string;
+                itemId: string;
             };
             cookie?: never;
         };
@@ -1763,7 +1855,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description redemption_already_completed */
+            /** @description order_item_unavailable */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1801,24 +1893,20 @@ export interface operations {
             };
         };
     };
-    verifyRedemption: {
+    listMyRedemptions: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string;
+                limit?: number;
+                status?: "issued" | "completed" | "expired" | "cancelled" | "reversed";
+            };
             header?: never;
             path: {
                 organizationId: string;
-                locationId: string;
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    token: string;
-                    terminalId?: string;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Success */
             200: {
@@ -1827,30 +1915,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                        /** @enum {string} */
-                        status: "issued" | "completed" | "expired" | "cancelled" | "reversed";
-                        reward: {
+                        items: {
                             /** Format: uuid */
                             id: string;
-                            name: string;
-                            posDiscountRef: string | null;
-                        };
-                        customer: {
-                            firstName: string | null;
-                            membershipLast4: string;
-                        };
-                        /** Format: uuid */
-                        locationId: string;
-                        /** Format: date-time */
-                        expiresAt: string;
-                        /** Format: date-time */
-                        completedAt: string | null;
+                            /** Format: uuid */
+                            rewardId: string;
+                            rewardName: string;
+                            /** Format: uuid */
+                            locationId: string;
+                            /** @enum {string} */
+                            status: "issued" | "completed" | "expired" | "cancelled" | "reversed";
+                            pointsCost: number;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            completedAt: string | null;
+                        }[];
+                        nextCursor: string | null;
                     };
                 };
             };
-            /** @description redemption_invalid, redemption_expired, redemption_already_completed, redemption_wrong_location */
+            /** @description loyalty_program_unavailable */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1868,7 +1953,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description forbidden */
+            /** @description membership_required */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1879,24 +1964,122 @@ export interface operations {
             };
         };
     };
-    completeRedemption: {
+    getCheckoutOrder: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 organizationId: string;
                 locationId: string;
+                reservationId: string;
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    token: string;
-                    terminalId?: string;
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reservationId: string;
+                        customer: {
+                            firstName: string | null;
+                            membershipLast4: string;
+                        };
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "reward" | "deal";
+                            /** Format: uuid */
+                            refId: string;
+                            name: string;
+                            /** Format: uuid */
+                            locationId: string;
+                            /** @enum {string} */
+                            status: "held" | "applied" | "released" | "expired";
+                            pointsCost: number;
+                            /** Format: date-time */
+                            holdExpiresAt: string;
+                            /** Format: date-time */
+                            appliedAt: string | null;
+                            deal: {
+                                /** @enum {string} */
+                                dealType: "free_item" | "fixed_price" | "amount_off" | "percent_off";
+                                amountMinor: number | null;
+                                percentOff: number | null;
+                                currency: string | null;
+                                minPurchaseMinor: number;
+                            } | null;
+                            posDiscountRef: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description connection_code_not_reserved_by_you */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description connection_code_reservation_expired */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };
+    };
+    applyOrderItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                locationId: string;
+                reservationId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Success */
             200: {
@@ -1908,27 +2091,32 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         /** @enum {string} */
-                        status: "issued" | "completed" | "expired" | "cancelled" | "reversed";
-                        reward: {
-                            /** Format: uuid */
-                            id: string;
-                            name: string;
-                            posDiscountRef: string | null;
-                        };
-                        customer: {
-                            firstName: string | null;
-                            membershipLast4: string;
-                        };
+                        kind: "reward" | "deal";
+                        /** Format: uuid */
+                        refId: string;
+                        name: string;
                         /** Format: uuid */
                         locationId: string;
+                        /** @enum {string} */
+                        status: "held" | "applied" | "released" | "expired";
+                        pointsCost: number;
                         /** Format: date-time */
-                        expiresAt: string;
+                        holdExpiresAt: string;
                         /** Format: date-time */
-                        completedAt: string | null;
+                        appliedAt: string | null;
+                        deal: {
+                            /** @enum {string} */
+                            dealType: "free_item" | "fixed_price" | "amount_off" | "percent_off";
+                            amountMinor: number | null;
+                            percentOff: number | null;
+                            currency: string | null;
+                            minPurchaseMinor: number;
+                        } | null;
+                        posDiscountRef: string | null;
                     };
                 };
             };
-            /** @description redemption_invalid, redemption_expired, redemption_already_completed, redemption_wrong_location */
+            /** @description order_item_unavailable */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1948,6 +2136,33 @@ export interface operations {
             };
             /** @description forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description connection_code_not_reserved_by_you */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description connection_code_reservation_expired */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };

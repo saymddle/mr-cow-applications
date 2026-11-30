@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TogivaApiError, type TogivaClient } from "@mrcow/api-client";
 import type { AuthAdapter } from "@mrcow/auth";
 import type { Permission } from "@mrcow/shared-types";
@@ -17,18 +17,27 @@ const auth: AuthAdapter = {
   signInWithPassword: async () => ({ ok: true }), signUp: async () => ({ ok: true }), sendPasswordReset: async () => ({ ok: true }), signOut: async () => {},
 };
 
-const verification = { id: "red-1", status: "issued", reward: { id: "r1", name: "Small Treat", posDiscountRef: null }, customer: { firstName: "Sam", membershipLast4: "0057" }, locationId: A, expiresAt: "2026-11-26T20:00:00Z", completedAt: null };
-const redemptions = {
-  verify: async (_o: string, _l: string, body: { token: string }) => {
-    if (body.token !== "AB12-CD34-EF56-GH78") throw new TogivaApiError(404, "redemption_invalid", "bad");
-    return verification;
-  },
-  complete: async () => ({ ...verification, status: "completed", completedAt: "2026-11-26T19:00:00Z" }),
+const RES = "00000000-0000-4000-8000-0000000000c3";
+const reward = { id: "00000000-0000-4000-8000-0000000000d4", kind: "reward", refId: "r1", name: "Mr. Cow Classic", locationId: A, status: "held", pointsCost: 5000,
+  holdExpiresAt: "2026-11-26T20:00:00Z", appliedAt: null, deal: null, posDiscountRef: "LOYALTY-CLASSIC" };
+const deal = { ...reward, id: "00000000-0000-4000-8000-0000000000e5", kind: "deal", refId: "d1", name: "Free milk tea", pointsCost: 0, posDiscountRef: null,
+  deal: { dealType: "free_item", amountMinor: null, percentOff: null, currency: "USD", minPurchaseMinor: 0 } };
+const checkout = {
+  lookup: vi.fn(async (_o: string, _l: string, body: { code: string }) => {
+    if (body.code !== "4821") throw new TogivaApiError(404, "connection_code_invalid", "bad");
+    return { reservationId: RES, locationId: A, reservedAt: "2026-11-26T19:00:00Z", reservationExpiresAt: "2026-11-26T19:05:00Z",
+      customer: { firstName: "Sam", membershipStatus: "active", membershipNumberLast4: "0057", tierName: null } };
+  }),
+  order: vi.fn(async () => ({ reservationId: RES, customer: { firstName: "Sam", membershipLast4: "0057" }, items: [reward, deal] })),
+  apply: vi.fn(async (_o: string, _l: string, _r: string, itemId: string) => ({ ...(itemId === reward.id ? reward : deal), status: "applied", appliedAt: "2026-11-26T19:01:00Z" })),
+  associate: vi.fn(async (_o: string, _l: string, _r: string, _body: object) => ({ id: "as-1", status: "pending_pos_confirmation", method: "order_reference", locationId: A, provider: "clover",
+    externalOrderId: "1042", externalTransactionId: null, posTransactionId: null, createdAt: "2026-11-26T19:02:00Z" })),
+  release: vi.fn(async (_o: string, _l: string, _r: string) => undefined),
 };
 
 function api(locations: Record<string, Permission[]>, orgPerms: Permission[] = []) {
   return {
-    redemptions,
+    checkout,
     organizationBySlug: async () => ORG,
     getLocation: async (_o: string, id: string) => ({
       id, organizationId: ORG.id, storeCode: id === A ? "A-01" : "B-02", name: id === A ? "Alpha Store" : "Beta Store", status: "active", loyaltyParticipating: true,
@@ -49,7 +58,7 @@ function api(locations: Record<string, Permission[]>, orgPerms: Permission[] = [
 const renderAt = (path: string, c: TogivaClient) => render(<MemoryRouter initialEntries={[path]}><App config={config} auth={auth} api={c} /></MemoryRouter>);
 const navLabels = () => within(screen.getAllByRole("navigation", { name: "Main" })[0]!).getAllByRole("link").map((a) => a.textContent);
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); });
 
 describe("franchise portal", () => {
   it("shows a general manager the store tools their role allows, with live store data", async () => {
@@ -85,16 +94,40 @@ describe("franchise portal", () => {
     expect(screen.queryByRole("button", { name: "Create an account" })).toBeNull();
   });
 
-  it("lets a cashier check a reward code and mark it used", async () => {
-    renderAt("/redemptions", api({ [A]: ["location.read", "rewards.redeem.verify"] }));
-    const input = await screen.findByLabelText("Reward code");
-    fireEvent.change(input, { target: { value: "ZZZZ-ZZZZ" } });
-    fireEvent.click(screen.getByRole("button", { name: "Check code" }));
-    await waitFor(() => expect(screen.getByText(/isn't a valid reward/)).toBeTruthy());
-    fireEvent.change(input, { target: { value: "AB12-CD34-EF56-GH78" } });
-    fireEvent.click(screen.getByRole("button", { name: "Check code" }));
-    await waitFor(() => expect(screen.getByText("For Sam · member ending 0057")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: "Mark as used" }));
-    await waitFor(() => expect(screen.getByText("Small Treat redeemed")).toBeTruthy());
+  it("lets a cashier find a member by code, apply what they hold and link the order", async () => {
+    renderAt("/identify", api({ [A]: ["location.read", "customer.identify", "rewards.redeem.verify", "connection.associate"] }));
+    const input = await screen.findByLabelText("Customer code");
+    fireEvent.change(input, { target: { value: "12a99" } });
+    expect((input as HTMLInputElement).value).toBe("1299");
+    fireEvent.click(screen.getByRole("button", { name: "Find member" }));
+    await waitFor(() => expect(screen.getByText(/doesn't match a member/)).toBeTruthy());
+    fireEvent.change(input, { target: { value: "4821" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find member" }));
+    await waitFor(() => expect(screen.getByText("Mr. Cow Classic")).toBeTruthy());
+    expect(screen.getByText("Member ending 0057")).toBeTruthy();
+    expect(screen.getByText("Reward · 5,000 points")).toBeTruthy();
+    expect(screen.getByText("Deal · Free item with any purchase")).toBeTruthy();
+    expect(screen.getByText("In the POS: LOYALTY-CLASSIC")).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Mark applied" })[0]!);
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Mark applied" })).toHaveLength(1));
+    expect(checkout.apply).toHaveBeenCalledWith(ORG.id, A, RES, reward.id);
+    fireEvent.change(screen.getByLabelText("POS order number"), { target: { value: " 1042 " } });
+    fireEvent.click(screen.getByRole("button", { name: "Link order" }));
+    await waitFor(() => expect(screen.getByText("Order linked")).toBeTruthy());
+    expect(checkout.associate.mock.calls[0]![3]).toMatchObject({ method: "order_reference", provider: "clover", externalOrderId: "1042" });
+    fireEvent.click(screen.getByRole("button", { name: "Next customer" }));
+    await waitFor(() => expect(screen.getByLabelText("Customer code")).toBeTruthy());
+    expect(checkout.release).not.toHaveBeenCalled();
+  });
+
+  it("hands the code back when the cashier is done without linking an order", async () => {
+    renderAt("/identify", api({ [A]: ["location.read", "customer.identify"] }));
+    fireEvent.change(await screen.findByLabelText("Customer code"), { target: { value: "4821" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find member" }));
+    await waitFor(() => expect(screen.getByText("Member ending 0057")).toBeTruthy());
+    expect(screen.queryByText("On their order")).toBeNull();
+    expect(screen.queryByText("Earn points")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(checkout.release).toHaveBeenCalledWith(ORG.id, A, RES));
   });
 });

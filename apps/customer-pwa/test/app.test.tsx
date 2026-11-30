@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TogivaApiError, type TogivaClient } from "@mrcow/api-client";
@@ -36,10 +36,17 @@ const reward = (id: string, name: string, cost: number, reasons: string[] = []) 
   eligibility: { eligible: reasons.length === 0, reasons },
 });
 
+const deal = (id: string, name: string, reasons: string[] = [], extra: object = {}) => ({
+  id, name, description: null, imageRef: null, dealType: "amount_off", amountMinor: 300, percentOff: null, currency: "USD", minPurchaseMinor: 0,
+  welcomeGift: false, expiresAt: "2026-12-31T00:00:00Z", locationIds: null, eligibility: { eligible: reasons.length === 0, reasons }, ...extra,
+});
+const gift = deal("d1", "Free Milk Tea", [], { dealType: "free_item", amountMinor: null, welcomeGift: true, expiresAt: "2026-12-07T00:00:00Z" });
+
 function makeApi(opts: { member?: boolean; program?: boolean } = {}) {
   let member = opts.member ?? true;
   let current: unknown = null;
   let points = 30;
+  const order: { reward: { id: string } | null; deal: { id: string } | null } = { reward: null, deal: null };
   const unavailable = () => new TogivaApiError(409, "loyalty_program_unavailable", "not live");
   const api = {
     organizationBySlug: vi.fn(async () => ORG),
@@ -66,14 +73,25 @@ function makeApi(opts: { member?: boolean; program?: boolean } = {}) {
       ], nextCursor: null })),
       rewards: vi.fn(async () => { if (opts.program === false) throw unavailable(); return { items: [reward("r1", "Small Treat", 25, points >= 25 ? [] : ["insufficient_points"]), reward("r2", "Big Treat", 100, ["insufficient_points"])], nextCursor: null }; }),
     },
-    redemptions: {
-      list: vi.fn(async () => ({ items: [], nextCursor: null })),
-      issue: vi.fn(async (_o: string, body: { rewardId: string; locationId: string }) => {
-        points -= 25;
-        return { id: "red-1", rewardId: body.rewardId, locationId: body.locationId, status: "issued", token: "AB12-CD34-EF56-GH78", pointsCost: 25, expiresAt: new Date(Date.now() + 900_000).toISOString() };
+    deals: {
+      list: vi.fn(async () => { if (opts.program === false) throw unavailable(); return { items: [gift, deal("d2", "$3 Off Tuesday", ["not_yet_available"])] }; }),
+    },
+    order: {
+      get: vi.fn(async () => ({ ...order })),
+      add: vi.fn(async (_o: string, body: { kind: "reward" | "deal"; refId: string; locationId: string; idempotencyKey: string }) => {
+        const item = {
+          id: `item-${body.kind}`, kind: body.kind, refId: body.refId, name: body.kind === "reward" ? "Small Treat" : gift.name, locationId: body.locationId, status: "held",
+          pointsCost: body.kind === "reward" ? 25 : 0, holdExpiresAt: new Date(Date.now() + 1_800_000).toISOString(), appliedAt: null,
+          deal: body.kind === "deal" ? { dealType: gift.dealType, amountMinor: null, percentOff: null, currency: "USD", minPurchaseMinor: 0 } : null, posDiscountRef: null,
+        };
+        if (body.kind === "reward") { points -= 25; order.reward = item; } else order.deal = item;
+        return item;
       }),
-      get: vi.fn(),
-      cancel: vi.fn(async () => { points += 25; }),
+      remove: vi.fn(async (_o: string, itemId: string) => {
+        if (order.reward?.id === itemId) { points += 25; order.reward = null; }
+        if (order.deal?.id === itemId) order.deal = null;
+      }),
+      history: vi.fn(async () => ({ items: [], nextCursor: null })),
     },
     setCurrent: (c: unknown) => { current = c; },
   };
@@ -205,20 +223,52 @@ describe("points and rewards", () => {
     expect(screen.getByText("-25")).toBeTruthy();
   });
 
-  it("redeems an eligible reward at the chosen store and shows the token, never the 4-digit code", async () => {
+  it("adds an eligible reward to the order at the chosen store, one reward at a time", async () => {
     const api = makeApi();
     renderAt("/rewards", auth(session), api);
     await waitFor(() => expect(screen.getByText("Small Treat")).toBeTruthy());
+    expect(screen.getByRole("heading", { name: "Rewards & Deals" })).toBeTruthy();
     expect(screen.getByText("Not enough points yet")).toBeTruthy();
-    const buttons = screen.getAllByRole("button", { name: "Redeem" }) as HTMLButtonElement[];
-    expect(buttons.map((b) => b.disabled)).toEqual([false, true]);
-    fireEvent.click(buttons[0]!);
+    const buttons = () => screen.getAllByRole("button", { name: "Add to order" }) as HTMLButtonElement[];
+    expect(buttons().map((b) => b.disabled)).toEqual([false, true]);
+    fireEvent.click(buttons()[0]!);
     fireEvent.click(await screen.findByRole("button", { name: "Use 25 points" }));
-    await waitFor(() => expect(screen.getByLabelText("Reward code A B 1 2 - C D 3 4 - E F 5 6 - G H 7 8")).toBeTruthy());
-    const call = api.redemptions.issue.mock.calls[0]![1] as { rewardId: string; locationId: string; idempotencyKey: string };
-    expect(call).toMatchObject({ rewardId: "r1", locationId: S1 });
+    await waitFor(() => expect(screen.getByRole("region", { name: "On your order" })).toBeTruthy());
+    const call = api.order.add.mock.calls[0]![1];
+    expect(call).toMatchObject({ kind: "reward", refId: "r1", locationId: S1 });
     expect(call.idempotencyKey.length).toBeGreaterThanOrEqual(8);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel and return points" }));
-    await waitFor(() => expect(api.redemptions.cancel).toHaveBeenCalledWith(ORG.id, "red-1"));
+    const card = screen.getByRole("region", { name: "On your order" });
+    expect(within(card).getByText(/25 points set aside · Kaimuki/)).toBeTruthy();
+    expect(within(screen.getByRole("tabpanel", { name: "Rewards" })).getByText("On your order")).toBeTruthy();
+    expect(screen.getByText(/One reward and one deal per order/)).toBeTruthy();
+    fireEvent.click(within(card).getByRole("button", { name: "Remove Small Treat" }));
+    await waitFor(() => expect(api.order.remove).toHaveBeenCalledWith(ORG.id, "item-reward"));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "On your order" })).toBeNull());
+  });
+
+  it("shows deals with the sign-up gift, and adds one alongside a reward", async () => {
+    const api = makeApi();
+    renderAt("/rewards", auth(session), api);
+    fireEvent.click(await screen.findByRole("tab", { name: "Deals (2)" }));
+    expect(screen.getByText("Sign-up gift")).toBeTruthy();
+    expect(screen.getByText("Free with any purchase")).toBeTruthy();
+    expect(screen.getByText("$3 off with any purchase")).toBeTruthy();
+    expect(screen.getByText("Coming soon")).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Add to order" })[0]!);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add to order" }));
+    await waitFor(() => expect(api.order.add).toHaveBeenCalled());
+    expect(api.order.add.mock.calls[0]![1]).toMatchObject({ kind: "deal", refId: "d1", locationId: S1 });
+  });
+
+  it("lists what's on the order under the four-digit code", async () => {
+    const api = makeApi();
+    await api.order.add(ORG.id, { kind: "reward", refId: "r1", locationId: S1, idempotencyKey: "key-12345" });
+    renderAt("/code", auth(session), api);
+    await waitFor(() => screen.getByRole("option", { name: "Kaimuki" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get my code" }));
+    await waitFor(() => expect(screen.getByLabelText("Code 0 8 7 1")).toBeTruthy());
+    const card = await screen.findByRole("region", { name: "The cashier will see" });
+    expect(within(card).getByText("Small Treat")).toBeTruthy();
   });
 });

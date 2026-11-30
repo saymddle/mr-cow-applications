@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { TogivaApiError } from "@mrcow/api-client";
 import { useSession } from "@mrcow/auth";
-import type { LocationSummary } from "@mrcow/shared-types";
+import type { DealSummary, LocationSummary, MemberOrder, OrderItem } from "@mrcow/shared-types";
 
 export type Load<T> = { status: "loading" } | { status: "ready"; data: T } | { status: "error"; error: TogivaApiError };
 
@@ -103,4 +103,42 @@ export function formatProgress(metric: "qualifying_spend" | "qualifying_visits" 
   }
   if (metric === "qualifying_visits") return `${value} ${value === 1 ? "visit" : "visits"}`;
   return `${value.toLocaleString("en-US")} pts`;
+}
+
+/**
+ * The member's order: at most one reward and one deal, held until a cashier
+ * applies them after entering the four-digit code. Reloads on demand.
+ */
+export function useOrder(organizationId: string | null | undefined, enabled: boolean) {
+  const { api } = useSession();
+  const [state, setState] = useState<LoyaltyLoad<MemberOrder>>({ status: "loading" });
+  const load = useCallback(async () => {
+    if (!organizationId || !enabled) return;
+    try {
+      setState({ status: "ready", data: await api.order.get(organizationId) });
+    } catch (e) {
+      if (e instanceof TogivaApiError && e.code === "loyalty_program_unavailable") setState({ status: "unavailable" });
+      else setState({ status: "error", error: asError(e) });
+    }
+  }, [api, organizationId, enabled]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return [state, load] as const;
+}
+
+export const orderItems = (o: MemberOrder) => [o.reward, o.deal].filter((i): i is OrderItem => i !== null && i.status === "held");
+
+const money = (minor: number, currency: string | null) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: currency ?? "USD", minimumFractionDigits: minor % 100 === 0 ? 0 : 2 }).format(minor / 100);
+
+/** A deal's terms in a few words, e.g. "$3 off with any purchase". */
+export function dealTerms(d: { dealType: DealSummary["dealType"]; amountMinor: number | null; percentOff: number | null; currency: string | null; minPurchaseMinor: number }): string {
+  const min = d.minPurchaseMinor > 0 ? ` with a ${money(d.minPurchaseMinor, d.currency)}+ purchase` : " with any purchase";
+  switch (d.dealType) {
+    case "free_item": return `Free${min}`;
+    case "fixed_price": return `${money(d.amountMinor ?? 0, d.currency)}${min}`;
+    case "amount_off": return `${money(d.amountMinor ?? 0, d.currency)} off${min}`;
+    case "percent_off": return `${d.percentOff}% off${min}`;
+  }
 }

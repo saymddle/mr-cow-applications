@@ -11,3 +11,9 @@
 .card-title { margin: 0 0 10px; font-size: 1rem; font-weight: 800; }
 .small { font-size: .85rem; margin: 10px 0 0; }
 .plain-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.identify-code input { font-size: 2rem; font-weight: 800; letter-spacing: .4em; text-align: center; max-width: 12ch; }
+.checkout-items { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.checkout-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--t-line); }
+.checkout-item:first-child { border-top: 0; padding-top: 0; }
+.checkout-item p { margin: 0; }
+.checkout-item__name { font-weight: 800; }

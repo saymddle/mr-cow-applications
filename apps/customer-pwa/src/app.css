@@ -104,3 +104,17 @@
 .redeem-token__value { margin: 0; font-family: var(--t-font-display); font-weight: 900; font-size: clamp(1.4rem, 7vw, 2rem); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
 .redeem-token__value span { display: inline-block; white-space: nowrap; }
 .points-card .small-print, .activity .small-print, .reward-row .small-print { text-align: left; }
+
+/* ---- Order on the code, deals ---- */
+.order-card { display: grid; gap: 12px; }
+.order-card__title { display: flex; align-items: center; gap: 8px; margin: 0; }
+.order-card__items { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.order-card__item { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+.order-card__item p { margin: 0 0 2px; text-align: left; }
+.order-card__warn { margin: 0; font-weight: 700; }
+.order-card__cta { text-decoration: none; }
+.segmented { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px; border-radius: 999px; background: var(--t-surface-alt); }
+.segmented__btn { min-height: 44px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-weight: 800; color: inherit; cursor: pointer; }
+.segmented__btn[aria-selected="true"] { background: var(--t-inverse); color: var(--t-inverse-text); }
+.deal-row__badge { display: inline-block; margin: 0 0 6px; padding: 2px 10px; border-radius: 999px; background: var(--t-accent); color: var(--t-accent-text); font-size: .75rem; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
+.deal-row__ends { font-weight: 700; }

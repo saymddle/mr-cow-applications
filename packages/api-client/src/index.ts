@@ -97,21 +97,33 @@ export function createTogivaClient(options: TogivaClientOptions) {
       rewards: (organizationId: string, query: { cursor?: string; limit?: number; locationId?: string } = {}) =>
         call(raw.GET("/v1/me/organizations/{organizationId}/rewards", { params: { path: { organizationId }, query } })),
     },
-    redemptions: {
-      issue: (organizationId: string, body: RequestBodyOf<"issueRedemption">) =>
-        call(raw.POST("/v1/me/organizations/{organizationId}/redemptions", { ...org(organizationId), body })),
-      list: (organizationId: string, query: { cursor?: string; limit?: number; status?: "issued" | "completed" | "expired" | "cancelled" | "reversed" } = {}) =>
+    deals: {
+      list: (organizationId: string, query: { locationId?: string } = {}) =>
+        call(raw.GET("/v1/me/organizations/{organizationId}/deals", { params: { path: { organizationId }, query } })),
+    },
+    /** The member's order: at most one reward and one deal, carried on the four-digit code. */
+    order: {
+      get: (organizationId: string) => call(raw.GET("/v1/me/organizations/{organizationId}/order", org(organizationId))),
+      add: (organizationId: string, body: RequestBodyOf<"addOrderItem">) =>
+        call(raw.POST("/v1/me/organizations/{organizationId}/order/items", { ...org(organizationId), body })),
+      remove: (organizationId: string, itemId: string) =>
+        call(raw.DELETE("/v1/me/organizations/{organizationId}/order/items/{itemId}", { params: { path: { organizationId, itemId } } })),
+      /** Past and current reward redemptions. */
+      history: (organizationId: string, query: { cursor?: string; limit?: number; status?: "issued" | "completed" | "expired" | "cancelled" | "reversed" } = {}) =>
         call(raw.GET("/v1/me/organizations/{organizationId}/redemptions", { params: { path: { organizationId }, query } })),
-      get: (organizationId: string, redemptionId: string) =>
-        call(raw.GET("/v1/me/organizations/{organizationId}/redemptions/{redemptionId}", { params: { path: { organizationId, redemptionId } } })),
-      cancel: (organizationId: string, redemptionId: string) =>
-        call(raw.DELETE("/v1/me/organizations/{organizationId}/redemptions/{redemptionId}", { params: { path: { organizationId, redemptionId } } })),
-      /** Staff: check a token presented at the counter without using it. */
-      verify: (organizationId: string, locationId: string, body: RequestBodyOf<"verifyRedemption">) =>
-        call(raw.POST("/v1/organizations/{organizationId}/locations/{locationId}/redemptions/verify", { params: { path: { organizationId, locationId } }, body })),
-      /** Staff: mark the reward as handed over. */
-      complete: (organizationId: string, locationId: string, body: RequestBodyOf<"completeRedemption">) =>
-        call(raw.POST("/v1/organizations/{organizationId}/locations/{locationId}/redemptions/complete", { params: { path: { organizationId, locationId } }, body })),
+    },
+    /** Staff at the counter: identify a member by their four-digit code, then apply what they hold. */
+    checkout: {
+      lookup: (organizationId: string, locationId: string, body: RequestBodyOf<"lookupConnectionCode">) =>
+        call(raw.POST("/v1/organizations/{organizationId}/locations/{locationId}/connection-codes/lookup", { params: { path: { organizationId, locationId } }, body })),
+      release: (organizationId: string, locationId: string, reservationId: string) =>
+        call(raw.POST("/v1/organizations/{organizationId}/locations/{locationId}/connection-reservations/{reservationId}/release", { params: { path: { organizationId, locationId, reservationId } } })),
+      order: (organizationId: string, locationId: string, reservationId: string) =>
+        call(raw.GET("/v1/organizations/{organizationId}/locations/{locationId}/connection-reservations/{reservationId}/order", { params: { path: { organizationId, locationId, reservationId } } })),
+      apply: (organizationId: string, locationId: string, reservationId: string, itemId: string) =>
+        call(raw.POST("/v1/organizations/{organizationId}/locations/{locationId}/connection-reservations/{reservationId}/order/items/{itemId}/apply", { params: { path: { organizationId, locationId, reservationId, itemId } } })),
+      associate: (organizationId: string, locationId: string, reservationId: string, body: RequestBodyOf<"associateOrder">) =>
+        call(raw.POST("/v1/organizations/{organizationId}/locations/{locationId}/connection-reservations/{reservationId}/associate", { params: { path: { organizationId, locationId, reservationId } }, body })),
     },
   };
 }

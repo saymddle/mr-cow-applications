@@ -4,8 +4,9 @@ import { TogivaApiError } from "@mrcow/api-client";
 import { useSession } from "@mrcow/auth";
 import type { ConnectionCodeState, IssuedConnectionCode } from "@mrcow/shared-types";
 import { Button, Card, EmptyState, ErrorState, Icon, LoadingState, StatusPill } from "@mrcow/ui";
-import { useMyStore, useStores } from "../data";
+import { orderItems, useMyStore, useOrder, useStores } from "../data";
 import { ScreenTitle, useMembership } from "./common";
+import { OrderCard } from "./Order";
 
 const POLL_MS = 4000;
 
@@ -51,6 +52,7 @@ export function CodeScreen() {
   const [current, setCurrent] = useState<ConnectionCodeState | null | "loading">("loading");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TogivaApiError | null>(null);
+  const [order, reloadOrder] = useOrder(organization?.id, Boolean(membership));
   const orgId = organization?.id;
 
   const refresh = useCallback(async () => {
@@ -76,6 +78,10 @@ export function CodeScreen() {
   }, [live, refresh]);
 
   const now = useNow(Boolean(issued) || live);
+  const codeStatus = current === "loading" ? "loading" : current ? `${current.id}:${current.status}:${current.association?.status ?? ""}` : "none";
+  useEffect(() => {
+    void reloadOrder();
+  }, [codeStatus, reloadOrder]);
 
   if (!membership)
     return (
@@ -117,11 +123,15 @@ export function CodeScreen() {
   const state = current === "loading" ? null : current;
   const showDigits = issued && state?.id === issued.id && state.status === "active" && new Date(issued.expiresAt).getTime() > now;
   const storeList = stores.status === "ready" ? stores.data : [];
+  const held = order.status === "ready" ? orderItems(order.data) : [];
+  const codeStore = issued?.location.id ?? (state && state.status !== "expired" && state.status !== "revoked" ? state.location.id : myStore);
+  const elsewhere = held.filter((i) => codeStore && i.locationId !== codeStore);
+  const storeName = (id: string) => storeList.find((s) => s.id === id)?.name ?? "another store";
 
   return (
     <div className="ui-stack">
       <ScreenTitle eyebrow="At the counter" title="My code">
-        Show this code to the cashier so your visit is added to your membership.
+        Show this code to the cashier. It adds your visit and anything on your order.
       </ScreenTitle>
 
       {error ? <ErrorState title="That didn't work" message={friendly(error)} requestId={error.requestId} /> : null}
@@ -159,6 +169,10 @@ export function CodeScreen() {
           ) : null}
         </Card>
       ) : null}
+
+      <OrderCard items={held} storeName={storeName} title={showDigits ? "The cashier will see" : "On your order"}
+        footer={elsewhere.length ? <p className="small-print order-card__warn">{elsewhere.map((i) => i.name).join(" and ")} {elsewhere.length > 1 ? "are" : "is"} for {storeName(elsewhere[0]!.locationId)}. Remove {elsewhere.length > 1 ? "them" : "it"} on the Rewards tab to use here.</p> : null} />
+      {held.length === 0 && membership ? <p className="ui-muted small-print">Want a reward or a deal? <Link to="/rewards">Add one to your order</Link> before you show the code.</p> : null}
     </div>
   );
 }

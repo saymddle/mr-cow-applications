@@ -3,9 +3,10 @@ import { Link } from "react-router";
 import { useSession } from "@mrcow/auth";
 import type { Wallet } from "@mrcow/shared-types";
 import { Card, ErrorState, Icon, LoadingState, StatusPill } from "@mrcow/ui";
-import { formatProgress, useLoyalty, type LoyaltyLoad } from "../data";
+import { formatProgress, orderItems, useLoyalty, useOrder, useStores, type LoyaltyLoad } from "../data";
 import { ComingSoon, ScreenTitle, useMembership } from "./common";
 import { JoinCard } from "./Join";
+import { OrderCard } from "./Order";
 
 export function HomeScreen() {
   const { api } = useSession();
@@ -13,6 +14,10 @@ export function HomeScreen() {
   const first = me?.user.firstName;
   const fetchWallet = useCallback((orgId: string) => api.loyalty.wallet(orgId), [api]);
   const [wallet, reload] = useLoyalty(organization?.id, Boolean(membership), fetchWallet);
+  const [order] = useOrder(organization?.id, Boolean(membership));
+  const [stores] = useStores(membership ? organization?.id : null);
+  const held = order.status === "ready" ? orderItems(order.data) : [];
+  const storeName = (id: string) => (stores.status === "ready" ? stores.data.find((s) => s.id === id)?.name : undefined) ?? "your store";
   return (
     <div className="ui-stack">
       <ScreenTitle eyebrow={organization?.name} title={first ? `Hey, ${first}!` : "Hey there!"} />
@@ -26,9 +31,11 @@ export function HomeScreen() {
           <p className="member-card__number"><span className="sr-only">Member number </span>{membership.membershipNumber}</p>
         </Card>
       ) : null}
+      <OrderCard items={held} storeName={storeName}
+        footer={<Link to="/code" className="ui-btn ui-btn--primary ui-btn--block order-card__cta">Show my code at the counter</Link>} />
       <div className="quick-actions">
         <Link to="/code" className="quick-action quick-action--primary"><Icon name="code" /><span>Show my code</span></Link>
-        <Link to="/rewards" className="quick-action"><Icon name="gift" /><span>Rewards</span></Link>
+        <Link to="/rewards" className="quick-action"><Icon name="gift" /><span>Rewards & Deals</span></Link>
         <Link to="/stores" className="quick-action"><Icon name="pin" /><span>Find a store</span></Link>
       </div>
       {membership ? <PointsCard wallet={wallet} currency={organization?.defaultCurrency ?? "USD"} onRetry={() => void reload()} /> : null}
