@@ -68,8 +68,8 @@ export function LoyaltyScreen({ organizationId, locationId, membership }: { orga
       <PageHeader title="Loyalty" description="Look up a member, ask for points a member missed, and see rewards activity at this store."
         actions={canRequest ? <Button onClick={() => setClaimFor("")}>Request missing points</Button> : undefined} />
       <div className="ui-stack">
-        {canLookUp ? <MemberLookup key={`${locationId}:${refresh}`} organizationId={organizationId} locationId={locationId} canRequest={canRequest} onClaim={(n) => setClaimFor(n)} /> : null}
-        {canSeeActivity ? <StoreActivity key={`${locationId}:${refresh}`} organizationId={organizationId} locationId={locationId} /> : null}
+        {canLookUp ? <MemberLookup key={`lookup:${locationId}`} organizationId={organizationId} locationId={locationId} canRequest={canRequest} onClaim={(n) => setClaimFor(n)} /> : null}
+        {canSeeActivity ? <StoreActivity key={`activity:${locationId}:${refresh}`} organizationId={organizationId} locationId={locationId} /> : null}
       </div>
       {claimFor !== null ? (
         <MissingPoints organizationId={organizationId} locationId={locationId} membershipNumber={claimFor}
