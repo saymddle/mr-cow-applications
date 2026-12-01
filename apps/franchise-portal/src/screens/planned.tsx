@@ -14,7 +14,6 @@ const planned = (path: string, title: string, icon: string, phase: string, body:
 export const plannedScreens = [
   planned("/transactions", "Transactions", "receipt", "Phase 7", "Orders received from the POS and their loyalty status."),
   planned("/performance", "Store performance", "chart", "Phase 5", "Sales, member visits and reward activity for this store."),
-  planned("/team", "Team", "users", "Phase 5", "Invite staff, assign roles and remove access for this store."),
   planned("/pos", "POS connection", "plug", "Phase 7", "Clover connection status, sync health and reconciliation."),
   planned("/support", "Support", "support", "Phase 5", "Open and follow support cases with Mr. Cow corporate."),
 ];

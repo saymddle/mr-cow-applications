@@ -61,11 +61,37 @@ const register = {
   refund: vi.fn(async () => ({ ...demoSale, status: "refunded", refundedMinor: 1100 })),
 };
 
+const INV = "00000000-0000-4000-8000-0000000000a9";
+const staff = {
+  accepted: false,
+  invitations: [] as object[],
+  myInvitations: vi.fn(async () => ({ emailVerified: true, invitations: staff.invitations })),
+  accept: vi.fn(async () => { staff.accepted = true; return staff.invitations[0]; }),
+  store: {
+    list: vi.fn(async () => ({
+      members: [
+        { userId: "u1", email: "kim@example.test", firstName: "Kim", lastName: null, since: "2026-11-01T00:00:00Z",
+          assignments: [{ roleKey: "general_manager", roleName: "General Manager", scope: "location", locationId: A, locationName: "Alpha Store" }] },
+        { userId: "u2", email: "pat@example.test", firstName: null, lastName: null, since: "2026-11-20T00:00:00Z",
+          assignments: [{ roleKey: "store_employee", roleName: "Store Employee", scope: "location", locationId: A, locationName: "Alpha Store" }] },
+      ],
+      invitations: [{ id: INV, email: "old@example.test", roleKey: "store_employee", roleName: "Store Employee", locationId: A, locationName: "Alpha Store",
+        status: "pending", invitedByEmail: "kim@example.test", createdAt: "2026-11-30T00:00:00Z", expiresAt: "2026-12-14T00:00:00Z" }],
+    })),
+    invite: vi.fn(async (_o: string, _l: string, body: { email: string; roleKey: string }) => ({ id: "00000000-0000-4000-8000-0000000000aa", email: body.email, roleKey: body.roleKey,
+      roleName: "Store Employee", locationId: A, locationName: "Alpha Store", status: "pending", invitedByEmail: "kim@example.test",
+      createdAt: "2026-12-01T00:00:00Z", expiresAt: "2026-12-15T00:00:00Z" })),
+    cancelInvite: vi.fn(async () => ({})),
+    remove: vi.fn(async () => undefined),
+  },
+};
+
 function api(locations: Record<string, Permission[]>, orgPerms: Permission[] = []) {
   return {
     checkout,
     register,
     store,
+    staff,
     organizationBySlug: async () => ORG,
     getLocation: async (_o: string, id: string) => ({
       id, organizationId: ORG.id, storeCode: id === A ? "A-01" : "B-02", name: id === A ? "Alpha Store" : "Beta Store", status: "active", loyaltyParticipating: true,
@@ -74,10 +100,11 @@ function api(locations: Record<string, Permission[]>, orgPerms: Permission[] = [
     me: async () => ({
       user: { id: "u1", email: "kim@example.test", emailVerified: true, firstName: "Kim", lastName: null },
       isPlatformAdmin: false, customerMemberships: [],
-      staffMemberships: Object.keys(locations).length || orgPerms.length ? [{
+      staffMemberships: Object.keys(locations).length || orgPerms.length || staff.accepted ? [{
         organization: ORG, organizationPermissions: orgPerms,
         roles: [{ roleKey: "general_manager", roleName: "General manager", scope: "location", scopeId: A }],
-        locations: Object.entries(locations).map(([locationId, permissions]) => ({ locationId, name: locationId === A ? "Alpha Store" : "Beta Store", permissions })),
+        locations: Object.entries(staff.accepted ? { [A]: ["location.read", "customer.identify"] as Permission[] } : locations)
+          .map(([locationId, permissions]) => ({ locationId, name: locationId === A ? "Alpha Store" : "Beta Store", permissions })),
       }] : [],
     }),
   } as unknown as TogivaClient;
@@ -86,7 +113,7 @@ function api(locations: Record<string, Permission[]>, orgPerms: Permission[] = [
 const renderAt = (path: string, c: TogivaClient) => render(<MemoryRouter initialEntries={[path]}><App config={config} auth={auth} api={c} /></MemoryRouter>);
 const navLabels = () => within(screen.getAllByRole("navigation", { name: "Main" })[0]!).getAllByRole("link").map((a) => a.textContent);
 
-beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); register.demo = false; });
+beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); register.demo = false; staff.accepted = false; staff.invitations = []; });
 
 describe("franchise portal", () => {
   it("shows a general manager the store tools their role allows, with live store data", async () => {
@@ -113,6 +140,63 @@ describe("franchise portal", () => {
   it("turns away users with no store access", async () => {
     renderAt("/", api({}, ["analytics.network.read"]));
     await waitFor(() => expect(screen.getByText("No store access yet")).toBeTruthy());
+  });
+
+  it("shows an invitation to someone without access and lets them accept it", async () => {
+    staff.invitations = [{ id: INV, organizationId: ORG.id, organizationName: "Org Name", roleKey: "store_employee", roleName: "Store Employee",
+      locationId: A, locationName: "Alpha Store", expiresAt: "2026-12-14T00:00:00Z" }];
+    renderAt("/join", api({}));
+    await waitFor(() => expect(screen.getByText("You're invited")).toBeTruthy());
+    expect(screen.getByText("Alpha Store", { exact: false })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Alpha Store" })).toBeTruthy());
+    expect(staff.accept).toHaveBeenCalledWith(INV);
+  });
+
+  it("opens the invitation link on account creation", async () => {
+    const signedOut = { ...auth, getSession: async () => null };
+    const loc = window.location.pathname;
+    window.history.replaceState(null, "", "/join");
+    try {
+      render(<MemoryRouter initialEntries={["/join"]}><App config={config} auth={signedOut} api={api({})} /></MemoryRouter>);
+      await waitFor(() => expect(screen.getByRole("heading", { name: "Create your account" })).toBeTruthy());
+      expect(screen.getByText(/invited to a Mr. Cow store team/)).toBeTruthy();
+    } finally {
+      window.history.replaceState(null, "", loc);
+    }
+  });
+
+  it("lets a general manager see the team, invite, cancel and remove", async () => {
+    renderAt("/team", api({ [A]: ["location.read", "staff.read", "staff.manage"] }));
+    await waitFor(() => expect(screen.getByText("pat@example.test")).toBeTruthy());
+    expect(screen.getByText("old@example.test")).toBeTruthy();
+    expect(staff.store.list).toHaveBeenCalledWith(ORG.id, A);
+
+    fireEvent.click(screen.getByRole("button", { name: "Invite someone" }));
+    fireEvent.change(await screen.findByLabelText("Their email"), { target: { value: "new@example.test" } });
+    fireEvent.click(screen.getByLabelText(/General manager/));
+    fireEvent.click(screen.getByRole("button", { name: "Create invitation" }));
+    await waitFor(() => expect(screen.getByText("Invitation ready")).toBeTruthy());
+    expect(staff.store.invite).toHaveBeenCalledWith(ORG.id, A, { email: "new@example.test", roleKey: "general_manager" });
+    expect((screen.getByLabelText("Invitation link") as HTMLInputElement).value).toBe(`${window.location.origin}/join`);
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(staff.store.cancelInvite).toHaveBeenCalledWith(ORG.id, A, INV));
+
+    // Can't remove yourself; can remove others after confirming.
+    expect(screen.getAllByRole("button", { name: "Remove" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(screen.getByText(/will lose access to this store/)).toBeTruthy());
+    fireEvent.click(screen.getAllByRole("button", { name: "Remove" }).at(-1)!);
+    await waitFor(() => expect(staff.store.remove).toHaveBeenCalledWith(ORG.id, A, "u2"));
+  });
+
+  it("shows a read-only team without staff.manage", async () => {
+    renderAt("/team", api({ [A]: ["location.read", "staff.read"] }));
+    await waitFor(() => expect(screen.getByText("pat@example.test")).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Invite someone" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
   });
 
   it("offers sign-in without self sign-up", async () => {

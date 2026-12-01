@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link as RouterLink, Route, Routes, useLocation } from "react-router";
+import { Navigate, Link as RouterLink, Route, Routes, useLocation } from "react-router";
 import type { TogivaClient } from "@mrcow/api-client";
 import {
-  AuthNotConfigured, canUseFranchisePortal, isNavItemVisible, locationsWith, SessionGate, SessionProvider, SignInForm,
-  staffMembershipFor, useSession, visibleNav, type AuthAdapter,
+  AuthNotConfigured, canUseFranchisePortal, hasLocationPermission, isNavItemVisible, locationsWith, PendingInvitations, SessionGate, SessionProvider,
+  SignInForm, staffMembershipFor, TeamManager, useSession, visibleNav, type AuthAdapter,
 } from "@mrcow/auth";
 import { apps } from "@mrcow/brand-config";
 import logoUrl from "@mrcow/brand-config/assets/logo.webp";
-import { Button, EmptyState, ErrorState, LoadingState, SidebarShell, ToastProvider, type ShellLink } from "@mrcow/ui";
+import { Button, EmptyState, ErrorState, LoadingState, PageHeader, SidebarShell, ToastProvider, type ShellLink } from "@mrcow/ui";
 import type { LocationRegister, StaffMembership } from "@mrcow/shared-types";
 import { useActiveLocation } from "./active-location";
 import type { AppConfig } from "./config";
@@ -28,11 +28,21 @@ export function App({ config, auth, api }: { config: AppConfig; auth: AuthAdapte
     <SessionProvider auth={auth} apiBaseUrl={config.apiUrl} organizationSlug={config.organizationSlug} api={api}>
       <ToastProvider>
         <a className="skip-link" href="#main">Skip to content</a>
-        <SessionGate signedOut={<div className="centered"><SignInForm heading={<OpsBrand dark={false} />} /></div>}>
+        <SessionGate signedOut={<div className="centered"><StaffSignIn /></div>}>
           <Portal />
         </SessionGate>
       </ToastProvider>
     </SessionProvider>
+  );
+}
+
+/** Staff accounts come from invitations: the invitation link (/join) opens on "Create your account". */
+function StaffSignIn() {
+  const joining = typeof window !== "undefined" && window.location.pathname === "/join";
+  return (
+    <SignInForm heading={<OpsBrand dark={false} />} allowSignUp={joining} startWithSignUp={joining}
+      redirectTo={typeof window !== "undefined" ? `${window.location.origin}/join` : undefined}
+      intro={joining ? <p>You've been invited to a Mr. Cow store team. Use the email address the invitation was sent to. Already have a Mr. Cow account? Sign in instead.</p> : undefined} />
   );
 }
 
@@ -75,9 +85,13 @@ function Portal() {
   if (!canUseFranchisePortal(membership))
     return (
       <div className="centered">
-        <EmptyState title="No store access yet" action={<Button variant="secondary" onClick={() => void signOut()}>Sign out</Button>}>
-          {session.me.user.email} isn't on the team at any {organization.organization.name} store. Ask your franchise owner or general manager to invite you.
-        </EmptyState>
+        <div className="no-access">
+          <PendingInvitations fallback={
+            <EmptyState title="No store access yet">
+              {session.me.user.email} isn't on the team at any {organization.organization.name} store. Ask your franchise owner or general manager to invite you.
+            </EmptyState>} />
+          <Button variant="secondary" onClick={() => void signOut()}>Sign out</Button>
+        </div>
       </div>
     );
 
@@ -126,6 +140,14 @@ function Portal() {
           <Guard membership={membership} activeLocationId={activeLocationId} item={allFranchiseItems.find((i) => i.to === "/loyalty")!}>
             <LoyaltyScreen organizationId={organization.organization.id} locationId={activeLocationId!} membership={membership!} />
           </Guard>} />
+        <Route path="team" element={
+          <Guard membership={membership} activeLocationId={activeLocationId} item={allFranchiseItems.find((i) => i.to === "/team")!}>
+            <PageHeader title="Team" description="Who can use the store portal at this store. Invite people by email; they get access once they accept." />
+            <TeamManager organizationId={organization.organization.id} locationId={activeLocationId!}
+              canManage={hasLocationPermission(membership, activeLocationId, "staff.manage")}
+              joinLinkFor={() => `${window.location.origin}/join`} />
+          </Guard>} />
+        <Route path="join" element={<Navigate to="/" replace />} />
         {plannedScreens.map((p) => {
           const item = allFranchiseItems.find((i) => i.to === p.path)!;
           return <Route key={p.path} path={p.path.slice(1)} element={<Guard membership={membership} activeLocationId={activeLocationId} item={item}>{p.element}</Guard>} />;

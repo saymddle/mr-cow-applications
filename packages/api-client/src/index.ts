@@ -181,6 +181,28 @@ export function createTogivaClient(options: TogivaClientOptions) {
       refund: (organizationId: string, locationId: string, saleId: string) =>
         call(raw.POST("/v1/organizations/{organizationId}/locations/{locationId}/demo-register/sales/{saleId}/refund", { params: { path: { organizationId, locationId, saleId } } })),
     },
+    /** Staff: team lists, invitations and removal (corporate and per store), and the invited person's side. */
+    staff: {
+      list: (organizationId: string) => call(raw.GET("/v1/organizations/{organizationId}/staff", org(organizationId))),
+      invite: (organizationId: string, body: RequestBodyOf<"createStaffInvitation">) =>
+        call(raw.POST("/v1/organizations/{organizationId}/staff-invitations", { ...org(organizationId), body })),
+      cancelInvite: (organizationId: string, invitationId: string) =>
+        call(raw.POST("/v1/organizations/{organizationId}/staff-invitations/{invitationId}/revoke", { params: { path: { organizationId, invitationId } } })),
+      remove: (organizationId: string, userId: string) =>
+        call(raw.POST("/v1/organizations/{organizationId}/staff/{userId}/remove", { params: { path: { organizationId, userId } } })),
+      store: {
+        list: (organizationId: string, locationId: string) =>
+          call(raw.GET("/v1/organizations/{organizationId}/locations/{locationId}/staff", { params: { path: { organizationId, locationId } } })),
+        invite: (organizationId: string, locationId: string, body: RequestBodyOf<"createStoreInvitation">) =>
+          call(raw.POST("/v1/organizations/{organizationId}/locations/{locationId}/staff-invitations", { params: { path: { organizationId, locationId } }, body })),
+        cancelInvite: (organizationId: string, locationId: string, invitationId: string) =>
+          call(raw.POST("/v1/organizations/{organizationId}/locations/{locationId}/staff-invitations/{invitationId}/revoke", { params: { path: { organizationId, locationId, invitationId } } })),
+        remove: (organizationId: string, locationId: string, userId: string) =>
+          call(raw.POST("/v1/organizations/{organizationId}/locations/{locationId}/staff/{userId}/remove", { params: { path: { organizationId, locationId, userId } } })),
+      },
+      myInvitations: () => call(raw.GET("/v1/me/staff-invitations")),
+      accept: (invitationId: string) => call(raw.POST("/v1/me/staff-invitations/{invitationId}/accept", { params: { path: { invitationId } } })),
+    },
     /** Staff at the counter: identify a member by their four-digit code, then apply what they hold. */
     checkout: {
       lookup: (organizationId: string, locationId: string, body: RequestBodyOf<"lookupConnectionCode">) =>
