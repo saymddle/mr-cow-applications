@@ -120,6 +120,7 @@ a { color: inherit; }
 
 /* ---------- modal ---------- */
 .ui-modal { border: var(--t-border-width, 1px) solid var(--t-line); border-radius: var(--t-radius); padding: 0; width: min(520px, calc(100vw - 32px)); background: var(--t-surface); color: var(--t-text); box-shadow: var(--t-shadow-hover); }
+.ui-modal--wide { width: min(900px, calc(100vw - 32px)); }
 .ui-modal::backdrop { background: rgba(21, 16, 13, .55); }
 .ui-modal__head { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 0; }
 .ui-modal__title { margin: 0; font-family: var(--t-font-display); font-stretch: var(--t-display-stretch); text-transform: var(--t-display-transform); font-size: 1.3rem; }
@@ -214,3 +215,19 @@ a { color: inherit; }
 .auth-card__links { display: grid; gap: 6px; justify-items: start; }
 .auth-link { border: 0; background: none; padding: 4px 0; font: inherit; font-weight: 700; color: var(--t-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ui-planned__phase { margin: 10px 0 0; }
+
+/* Promo card (Home highlights). Photo on top at 16:9, text below. */
+.ui-promo {
+  display: flex; flex-direction: column; height: 100%; overflow: hidden;
+  background: var(--t-surface); color: var(--t-text);
+  border: var(--t-border-width) solid var(--t-line); border-radius: var(--t-radius); box-shadow: var(--t-shadow);
+}
+.ui-promo--text { background: var(--t-accent); color: var(--t-accent-text); }
+.ui-promo__img { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; background: var(--t-surface-alt); border-bottom: var(--t-border-width) solid var(--t-line); }
+.ui-promo__body { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px 18px; flex: 1; }
+.ui-promo__headline {
+  margin: 0; font-family: var(--t-font-display); font-stretch: var(--t-display-stretch); text-transform: var(--t-display-transform);
+  font-size: 1.35rem; line-height: 1.05; overflow-wrap: anywhere;
+}
+.ui-promo__text { margin: 0; font-size: .95rem; overflow-wrap: anywhere; }
+.ui-promo__action { margin-top: auto; padding-top: 8px; }

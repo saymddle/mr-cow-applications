@@ -160,7 +160,7 @@ export function Table<T>({ columns, rows, rowKey, caption, empty }: { columns: C
 }
 
 /** Accessible modal on the native <dialog> element (focus trap and Escape handled by the browser). */
-export function Modal({ open, title, onClose, children, footer }: { open: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+export function Modal({ open, title, onClose, children, footer, wide }: { open: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -170,7 +170,7 @@ export function Modal({ open, title, onClose, children, footer }: { open: boolea
     if (!open && d.open) (d.close ? d.close() : d.removeAttribute("open"));
   }, [open]);
   return (
-    <dialog ref={ref} className="ui-modal" aria-labelledby={titleId} onClose={onClose} onCancel={(e) => { e.preventDefault(); onClose(); }}>
+    <dialog ref={ref} className={`ui-modal${wide ? " ui-modal--wide" : ""}`} aria-labelledby={titleId} onClose={onClose} onCancel={(e) => { e.preventDefault(); onClose(); }}>
       <div className="ui-modal__head">
         <h2 id={titleId} className="ui-modal__title">{title}</h2>
         <button type="button" className="ui-modal__close" aria-label="Close" onClick={onClose}>×</button>
@@ -190,5 +190,22 @@ export function PlannedFeature({ title, icon, phase, children }: { title: string
         <p className="ui-planned__phase"><StatusPill tone="warning">{phase}</StatusPill></p>
       </EmptyState>
     </Card>
+  );
+}
+
+/**
+ * A promo card (photo, headline, short text, optional action). Used for the
+ * member app's Home highlights and the console's preview of them.
+ */
+export function PromoCard({ headline, body, imageUrl, imageAlt, action }: { headline: string; body?: string | null; imageUrl?: string | null; imageAlt?: string | null; action?: ReactNode }) {
+  return (
+    <article className={`ui-promo${imageUrl ? "" : " ui-promo--text"}`}>
+      {imageUrl ? <img className="ui-promo__img" src={imageUrl} alt={imageAlt ?? ""} loading="lazy" /> : null}
+      <div className="ui-promo__body">
+        <h2 className="ui-promo__headline">{headline}</h2>
+        {body ? <p className="ui-promo__text">{body}</p> : null}
+        {action ? <div className="ui-promo__action">{action}</div> : null}
+      </div>
+    </article>
   );
 }

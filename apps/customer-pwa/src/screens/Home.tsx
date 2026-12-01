@@ -5,6 +5,7 @@ import type { Wallet } from "@mrcow/shared-types";
 import { Card, ErrorState, Icon, LoadingState, StatusPill } from "@mrcow/ui";
 import { formatProgress, orderItems, useLoyalty, useOrder, useStores, type LoyaltyLoad } from "../data";
 import { ComingSoon, ScreenTitle, useMembership } from "./common";
+import { HomeHighlights } from "./Highlights";
 import { JoinCard } from "./Join";
 import { OrderCard } from "./Order";
 
@@ -21,6 +22,7 @@ export function HomeScreen() {
   return (
     <div className="ui-stack">
       <ScreenTitle eyebrow={organization?.name} title={first ? `Hey, ${first}!` : "Hey there!"} />
+      {organization ? <HomeHighlights organizationId={organization.id} /> : null}
       {!membership && organization ? <JoinCard organizationId={organization.id} defaultFirstName={me?.user.firstName} /> : null}
       {membership ? (
         <Card tone="inverse" className="member-card">

@@ -56,6 +56,8 @@ function makeApi(opts: { member?: boolean; program?: boolean } = {}) {
     })),
     listLocations: vi.fn(async () => ({ items: [store(S1, "Kaimuki"), store(S2, "Pearl City"), store("x", "Closed One", { status: "closed" })], nextCursor: null })),
     enroll: vi.fn(async () => { member = true; return membershipRow; }),
+    homeHighlights: vi.fn(async () => ({ items: [] as unknown[] })),
+    contentUrl: (p: string) => `https://api.example.test${p}`,
     connectionCodes: {
       current: vi.fn(async () => { if (!current) throw new TogivaApiError(404, "not_found", "none"); return current; }),
       issue: vi.fn(async (_o: string, body: { locationId: string }) => {
@@ -128,6 +130,28 @@ describe("customer PWA shell", () => {
     renderAt("/account", auth(session));
     await waitFor(() => expect(screen.getByText("sam@example.test")).toBeTruthy());
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+  });
+});
+
+describe("Home highlights", () => {
+  it("shows corporate's promo cards on Home with their buttons", async () => {
+    const api = makeApi();
+    api.homeHighlights.mockResolvedValue({ items: [
+      { id: "h1", headline: "Spicy Dog is back", body: "This week only", imagePath: "/v1/organizations/o/content-images/i1", imageAlt: "A spicy corn dog", button: { label: "See deals", target: "deals", url: null } },
+      { id: "h2", headline: "Now open in Atlanta", body: null, imagePath: null, imageAlt: null, button: { label: "Read more", target: "url", url: "https://example.test/news" } },
+    ] });
+    renderAt("/", auth(session), api);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Spicy Dog is back" })).toBeTruthy());
+    expect(api.homeHighlights).toHaveBeenCalledWith(ORG.id);
+    expect(screen.getByRole("img", { name: "A spicy corn dog" }).getAttribute("src")).toBe("https://api.example.test/v1/organizations/o/content-images/i1");
+    expect(screen.getByRole("link", { name: "See deals" }).getAttribute("href")).toBe("/rewards?tab=deals");
+    expect(screen.getByRole("link", { name: "Read more" }).getAttribute("href")).toBe("https://example.test/news");
+    expect(screen.getAllByRole("button", { name: /^Show / })).toHaveLength(2);
+  });
+
+  it("opens the deals tab from a highlight link", async () => {
+    renderAt("/rewards?tab=deals", auth(session));
+    await waitFor(() => expect(screen.getByRole("tab", { name: /Deals/ }).getAttribute("aria-selected")).toBe("true"));
   });
 });
 

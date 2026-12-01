@@ -118,3 +118,16 @@
 .segmented__btn[aria-selected="true"] { background: var(--t-inverse); color: var(--t-inverse-text); }
 .deal-row__badge { display: inline-block; margin: 0 0 6px; padding: 2px 10px; border-radius: 999px; background: var(--t-accent); color: var(--t-accent-text); font-size: .75rem; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
 .deal-row__ends { font-weight: 700; }
+
+/* Home highlights: one card per swipe, with dots. */
+.highlights { display: grid; gap: 10px; }
+.highlights__track {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 100%; gap: 14px; margin: 0; padding: 0 0 8px; list-style: none;
+  overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.highlights__track::-webkit-scrollbar { display: none; }
+.highlight { scroll-snap-align: start; min-width: 0; padding-right: 6px; }
+.highlights__dots { display: flex; justify-content: center; gap: 2px; }
+.highlights__dot { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
+.highlights__dot::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--t-line); }
+.highlights__dot[aria-current="true"]::before { background: var(--t-text); }

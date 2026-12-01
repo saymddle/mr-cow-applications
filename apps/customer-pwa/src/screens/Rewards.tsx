@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { TogivaApiError } from "@mrcow/api-client";
 import { useSession } from "@mrcow/auth";
 import type { DealIneligibleReason, DealSummary, MemberOrder, OrderItem, RewardIneligibleReason, RewardSummary } from "@mrcow/shared-types";
@@ -56,7 +56,8 @@ export function RewardsScreen() {
   const { organization, membership } = useMembership();
   const [stores] = useStores(organization?.id);
   const [myStore, setMyStore] = useMyStore(membership?.preferredLocationId);
-  const [tab, setTab] = useState<Tab>("rewards");
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => (params.get("tab") === "deals" ? "deals" : "rewards"));
   const [state, setState] = useState<{ status: "loading" } | { status: "unavailable" } | { status: "error"; error: TogivaApiError } | { status: "ready"; data: Data }>({ status: "loading" });
   const [pick, setPick] = useState<Pick | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
