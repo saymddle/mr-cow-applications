@@ -20,6 +20,7 @@ export const corporateNav: Section[] = [
       { to: "/customers", label: "Customers", icon: "user", anyOf: ["customer.read_membership"], scope: "organization" },
       { to: "/loyalty", label: "Loyalty program", icon: "wallet", anyOf: ["loyalty.read", "loyalty.configure", "loyalty.adjust.approve"], scope: "organization" },
       { to: "/rewards", label: "Rewards & deals", icon: "gift", anyOf: ["rewards.read", "rewards.manage"], scope: "organization" },
+      { to: "/highlights", label: "Home highlights", icon: "megaphone", anyOf: ["campaigns.read", "campaigns.manage"], scope: "organization" },
       { to: "/campaigns", label: "Campaigns", icon: "megaphone", anyOf: ["campaigns.read", "campaigns.manage"], scope: "organization" },
     ],
   },

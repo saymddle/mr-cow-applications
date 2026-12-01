@@ -22,3 +22,27 @@
 .settings-form { max-width: 560px; margin-top: 16px; }
 .form-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
 .cell-note { display: block; margin-top: 4px; }
+
+/* Home highlights */
+.highlight-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.highlight-row {
+  display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 12px;
+  background: var(--t-surface); border: var(--t-border-width) solid var(--t-line); border-radius: var(--t-radius-sm);
+}
+.highlight-row__thumb { width: 128px; aspect-ratio: 2 / 1; border-radius: 8px; overflow: hidden; background: var(--t-surface-alt); display: grid; place-items: center; font-size: .8rem; color: var(--t-muted); }
+.highlight-row__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.highlight-row__title { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.highlight-row__body { margin: 4px 0; overflow-wrap: anywhere; }
+.highlight-row__actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.highlight-hidden { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.highlight-hidden li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.highlight-editor { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+.highlight-preview { position: sticky; top: 0; padding: 16px; border-radius: var(--t-radius); background: var(--t-bg); color: var(--t-text); font-family: var(--t-font-body); }
+.highlight-preview__label { margin: 0 0 8px; font-family: var(--t-font-ui); font-weight: 800; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--t-muted); }
+@media (max-width: 860px) {
+  .highlight-editor { grid-template-columns: 1fr; }
+  .highlight-preview { position: static; }
+  .highlight-row { grid-template-columns: 88px minmax(0, 1fr); }
+  .highlight-row__thumb { width: 88px; }
+  .highlight-row__actions { grid-column: 1 / -1; justify-content: flex-start; }
+}

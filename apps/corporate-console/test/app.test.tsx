@@ -37,7 +37,7 @@ describe("corporate console", () => {
   it("shows an analyst only the sections their permissions cover", async () => {
     renderAt("/", api(["organization.read", "location.read", "analytics.network.read", "campaigns.read"]));
     await waitFor(() => expect(screen.getByText("Welcome back, Lee")).toBeTruthy());
-    expect(navLabels()).toEqual(["Overview", "Locations", "Reporting", "Campaigns"]);
+    expect(navLabels()).toEqual(["Overview", "Locations", "Reporting", "Home highlights", "Campaigns"]);
   });
 
   it("lists locations from the API and pages with the cursor", async () => {
@@ -146,5 +146,55 @@ describe("loyalty administration", () => {
       name: "Free milk tea", dealType: "free_item", audience: "new_members", validDaysAfterJoin: 7, perCustomerLimit: 1, perCustomerLimitPeriod: "lifetime",
       minPurchaseMinor: 0, amountMinor: null, currency: "USD", status: "active",
     });
+  });
+});
+
+describe("Home highlights", () => {
+  const card = (over: object = {}) => ({
+    id: "h1", headline: "Spicy Dog is back", body: null, imageId: null, imagePath: null, imageAlt: null, buttonTarget: "none", buttonLabel: null, buttonUrl: null,
+    status: "published", startsAt: null, endsAt: null, sortOrder: 0, live: true, updatedAt: "2026-12-01T00:00:00Z", ...over,
+  });
+  function highlightsApi(perms: Permission[], items: unknown[] = []) {
+    const highlights = {
+      list: vi.fn(async () => ({ items })),
+      create: vi.fn(async (_o: string, body: { headline: string }) => card({ id: "h-new", ...body })),
+      update: vi.fn(async () => card()),
+      reorder: vi.fn(async (_o: string, ids: string[]) => ({ items: ids.map((id) => card({ id, headline: id })) })),
+      uploadImage: vi.fn(),
+    };
+    return { client: api(perms, undefined, { admin: { highlights }, contentUrl: (p: string) => `https://api.example.test${p}` }), highlights };
+  }
+
+  it("adds a published card with a button and previews it", async () => {
+    const { client, highlights } = highlightsApi(["campaigns.read", "campaigns.manage"]);
+    renderAt("/highlights", client);
+    await waitFor(() => expect(screen.getByText("No highlights yet")).toBeTruthy());
+    fireEvent.click(screen.getAllByRole("button", { name: "Add a card" })[0]!);
+    const dialog = within(screen.getByRole("dialog", { name: "Add a card" }));
+    fireEvent.change(dialog.getByLabelText("Headline"), { target: { value: "New: Hot Cheetos Dog" } });
+    fireEvent.change(dialog.getByLabelText("Button"), { target: { value: "deals" } });
+    expect((dialog.getByLabelText("Button text") as HTMLInputElement).value).toBe("See deals");
+    expect(dialog.getByRole("heading", { name: "New: Hot Cheetos Dog" })).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(highlights.create).toHaveBeenCalled());
+    expect(highlights.create.mock.calls[0]![1]).toEqual({
+      headline: "New: Hot Cheetos Dog", body: null, imageId: null, imageAlt: null, buttonTarget: "deals", buttonLabel: "See deals", buttonUrl: null,
+      startsAt: null, endsAt: null, status: "published",
+    });
+  });
+
+  it("reorders cards and is read-only without campaigns.manage", async () => {
+    const two = [card({ id: "a", headline: "First" }), card({ id: "b", headline: "Second", sortOrder: 1 })];
+    const { client, highlights } = highlightsApi(["campaigns.read", "campaigns.manage"], two);
+    const { unmount } = renderAt("/highlights", client);
+    await waitFor(() => expect(screen.getByText("First")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Move Second up" }));
+    await waitFor(() => expect(highlights.reorder).toHaveBeenCalledWith(ORG.id, ["b", "a"]));
+    unmount();
+
+    renderAt("/highlights", highlightsApi(["campaigns.read"], two).client);
+    await waitFor(() => expect(screen.getByText("First")).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Add a card" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit First" })).toBeNull();
   });
 });

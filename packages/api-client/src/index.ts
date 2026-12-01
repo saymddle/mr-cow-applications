@@ -101,6 +101,10 @@ export function createTogivaClient(options: TogivaClientOptions) {
       list: (organizationId: string, query: { locationId?: string } = {}) =>
         call(raw.GET("/v1/me/organizations/{organizationId}/deals", { params: { path: { organizationId }, query } })),
     },
+    /** Promo cards for the Home screen (public; also shown before sign-in). */
+    homeHighlights: (organizationId: string) => call(raw.GET("/v1/organizations/{organizationId}/home-highlights", org(organizationId))),
+    /** Absolute URL of a content photo path returned by the API. */
+    contentUrl: (path: string) => `${options.baseUrl.replace(/\/+$/, "")}${path}`,
     /** The member's order: at most one reward and one deal, carried on the four-digit code. */
     order: {
       get: (organizationId: string) => call(raw.GET("/v1/me/organizations/{organizationId}/order", org(organizationId))),
@@ -132,6 +136,17 @@ export function createTogivaClient(options: TogivaClientOptions) {
           call(raw.POST("/v1/organizations/{organizationId}/deals", { ...org(organizationId), body })),
         update: (organizationId: string, dealId: string, body: RequestBodyOf<"updateDeal">) =>
           call(raw.PATCH("/v1/organizations/{organizationId}/deals/{dealId}", { params: { path: { organizationId, dealId } }, body })),
+      },
+      highlights: {
+        list: (organizationId: string) => call(raw.GET("/v1/organizations/{organizationId}/home-highlights/catalog", org(organizationId))),
+        create: (organizationId: string, body: RequestBodyOf<"createHomeHighlight">) =>
+          call(raw.POST("/v1/organizations/{organizationId}/home-highlights", { ...org(organizationId), body })),
+        update: (organizationId: string, highlightId: string, body: RequestBodyOf<"updateHomeHighlight">) =>
+          call(raw.PATCH("/v1/organizations/{organizationId}/home-highlights/{highlightId}", { params: { path: { organizationId, highlightId } }, body })),
+        reorder: (organizationId: string, ids: string[]) =>
+          call(raw.PUT("/v1/organizations/{organizationId}/home-highlights/order", { ...org(organizationId), body: { ids } })),
+        uploadImage: (organizationId: string, body: RequestBodyOf<"uploadContentImage">) =>
+          call(raw.POST("/v1/organizations/{organizationId}/content-images", { ...org(organizationId), body })),
       },
       adjustments: {
         list: (organizationId: string, query: { cursor?: string; limit?: number; status?: "pending" | "approved" | "rejected" | "applied" } = {}) =>

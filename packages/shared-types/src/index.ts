@@ -62,6 +62,12 @@ export type RewardAdmin = ResponseOf<"createReward">;
 export type RewardInput = RequestBodyOf<"createReward">;
 export type DealAdmin = ResponseOf<"createDeal">;
 export type DealInput = RequestBodyOf<"createDeal">;
+export type HomeHighlight = ResponseOf<"listHomeHighlights">["items"][number];
+export type HomeHighlightAdmin = ResponseOf<"createHomeHighlight">;
+export type HomeHighlightInput = RequestBodyOf<"createHomeHighlight">;
+export type HomeHighlightPatch = RequestBodyOf<"updateHomeHighlight">;
+export type HighlightTarget = HomeHighlightAdmin["buttonTarget"];
+export type ContentImage = ResponseOf<"uploadContentImage">;
 export type HealthResponse = ResponseOf<"health">;
 
 /** Error envelope every TOGIVA Core error response uses. */
