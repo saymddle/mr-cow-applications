@@ -19,6 +19,5 @@ export const plannedScreens = [
   planned("/campaigns", "Campaigns", "megaphone", "Phase 6", "Network, regional and store campaigns and member offers."),
   planned("/pos", "POS integrations", "plug", "Phase 7", "Clover connections, webhook health and reconciliation across stores."),
   planned("/support", "Support cases", "support", "Phase 6", "Cases raised by franchise teams: disputes, POS issues and account problems."),
-  planned("/staff", "Staff and roles", "users", "Phase 6", "Corporate and store staff, role assignments and invitations."),
   planned("/audit", "Audit log", "shield", "Phase 6", "Who changed what, when, across the organization."),
 ];

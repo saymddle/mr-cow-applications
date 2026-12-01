@@ -11,12 +11,16 @@ export interface SignInFormProps {
   /** Where Supabase email links return to (defaults to the current origin). */
   redirectTo?: string;
   heading?: ReactNode;
+  /** Start on "Create your account" (an invited staff member's link). */
+  startWithSignUp?: boolean;
+  /** Shown under the title, e.g. why the person is here. */
+  intro?: ReactNode;
 }
 
 /** Email + password sign-in, sign-up and password reset over the configured AuthAdapter. */
-export function SignInForm({ allowSignUp = false, redirectTo, heading }: SignInFormProps) {
+export function SignInForm({ allowSignUp = false, redirectTo, heading, startWithSignUp = false, intro }: SignInFormProps) {
   const { auth } = useSession();
-  const [mode, setMode] = useState<Mode>("sign-in");
+  const [mode, setMode] = useState<Mode>(startWithSignUp && allowSignUp ? "sign-up" : "sign-in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -42,6 +46,7 @@ export function SignInForm({ allowSignUp = false, redirectTo, heading }: SignInF
     <Card className="auth-card">
       {heading}
       <h2 className="ui-display auth-card__title">{title}</h2>
+      {intro && mode !== "reset" ? <div className="auth-card__intro">{intro}</div> : null}
       <form className="ui-form" onSubmit={submit} noValidate>
         {devToken ? (
           <Field label="Development token" name="token" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} hint="Paste a bearer token minted for your local TOGIVA Core." required />

@@ -72,6 +72,14 @@ export type LocationRegister = ResponseOf<"getLocationRegister">;
 export type DemoRegisterSetting = ResponseOf<"getDemoRegister">;
 export type DemoSale = ResponseOf<"createDemoSale">;
 export type CreateDemoSaleRequest = RequestBodyOf<"createDemoSale">;
+export type StaffDirectory = ResponseOf<"listStaff">;
+export type StaffMember = StaffDirectory["members"][number];
+export type StaffAssignment = StaffMember["assignments"][number];
+export type StaffInvitation = ResponseOf<"createStaffInvitation">;
+export type CreateStaffInvitationRequest = RequestBodyOf<"createStaffInvitation">;
+export type StaffRoleKey = CreateStaffInvitationRequest["roleKey"];
+export type MyStaffInvitations = ResponseOf<"listMyStaffInvitations">;
+export type MyStaffInvitation = MyStaffInvitations["invitations"][number];
 export type HealthResponse = ResponseOf<"health">;
 
 /** Error envelope every TOGIVA Core error response uses. */

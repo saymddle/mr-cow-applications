@@ -1,7 +1,7 @@
-import { Link as RouterLink, Route, Routes, useLocation } from "react-router";
+import { Navigate, Link as RouterLink, Route, Routes, useLocation } from "react-router";
 import type { TogivaClient } from "@mrcow/api-client";
 import {
-  AuthNotConfigured, canUseCorporateConsole, isNavItemVisible, SessionGate, SessionProvider, SignInForm,
+  AuthNotConfigured, canUseCorporateConsole, isNavItemVisible, PendingInvitations, SessionGate, SessionProvider, SignInForm,
   staffMembershipFor, useSession, visibleNav, type AuthAdapter,
 } from "@mrcow/auth";
 import { apps } from "@mrcow/brand-config";
@@ -15,6 +15,7 @@ import { HighlightsScreen } from "./screens/Highlights";
 import { LocationsScreen } from "./screens/Locations";
 import { LoyaltyScreen } from "./screens/Loyalty";
 import { OverviewScreen } from "./screens/Overview";
+import { StaffScreen } from "./screens/Staff";
 import { plannedScreens } from "./screens/planned";
 
 const Link: ShellLink = ({ to, children, ...rest }) => <RouterLink to={to} {...rest}>{children}</RouterLink>;
@@ -27,11 +28,21 @@ export function App({ config, auth, api }: { config: AppConfig; auth: AuthAdapte
     <SessionProvider auth={auth} apiBaseUrl={config.apiUrl} organizationSlug={config.organizationSlug} api={api}>
       <ToastProvider>
         <a className="skip-link" href="#main">Skip to content</a>
-        <SessionGate signedOut={<div className="centered"><SignInForm heading={<OpsBrand dark={false} />} /></div>}>
-          <Console />
+        <SessionGate signedOut={<div className="centered"><StaffSignIn /></div>}>
+          <Console config={config} />
         </SessionGate>
       </ToastProvider>
     </SessionProvider>
+  );
+}
+
+/** Staff accounts come from invitations: the invitation link (/join) opens on "Create your account". */
+function StaffSignIn() {
+  const joining = typeof window !== "undefined" && window.location.pathname === "/join";
+  return (
+    <SignInForm heading={<OpsBrand dark={false} />} allowSignUp={joining} startWithSignUp={joining}
+      redirectTo={typeof window !== "undefined" ? `${window.location.origin}/join` : undefined}
+      intro={joining ? <p>You've been invited to the Mr. Cow corporate console. Use the email address the invitation was sent to. Already have a Mr. Cow account? Sign in instead.</p> : undefined} />
   );
 }
 
@@ -44,7 +55,7 @@ function OpsBrand({ dark = true }: { dark?: boolean }) {
   );
 }
 
-function Console() {
+function Console({ config }: { config: AppConfig }) {
   const { session, organization, signOut } = useSession();
   const { pathname } = useLocation();
   if (organization.status === "loading") return <LoadingState />;
@@ -55,9 +66,13 @@ function Console() {
   if (!canUseCorporateConsole(membership))
     return (
       <div className="centered">
-        <EmptyState title="Corporate access required" action={<Button variant="secondary" onClick={() => void signOut()}>Sign out</Button>}>
-          {session.me.user.email} has no corporate role at {org.name}. Store teams use the franchise portal.
-        </EmptyState>
+        <div className="no-access">
+          <PendingInvitations fallback={
+            <EmptyState title="Corporate access required">
+              {session.me.user.email} has no corporate role at {org.name}. Store teams use the franchise portal.
+            </EmptyState>} />
+          <Button variant="secondary" onClick={() => void signOut()}>Sign out</Button>
+        </div>
       </div>
     );
 
@@ -82,6 +97,8 @@ function Console() {
         <Route path="loyalty" element={<Guard membership={membership} path="/loyalty"><LoyaltyScreen organizationId={org.id} currency={org.defaultCurrency} membership={membership!} /></Guard>} />
         <Route path="rewards" element={<Guard membership={membership} path="/rewards"><CatalogScreen organizationId={org.id} membership={membership!} /></Guard>} />
         <Route path="highlights" element={<Guard membership={membership} path="/highlights"><HighlightsScreen organizationId={org.id} membership={membership!} /></Guard>} />
+        <Route path="staff" element={<Guard membership={membership} path="/staff"><StaffScreen organizationId={org.id} membership={membership!} franchisePortalUrl={config.franchisePortalUrl} /></Guard>} />
+        <Route path="join" element={<Navigate to="/" replace />} />
         {plannedScreens.map((p) => (
           <Route key={p.path} path={p.path.slice(1)} element={<Guard membership={membership} path={p.path}>{p.element}</Guard>} />
         ))}

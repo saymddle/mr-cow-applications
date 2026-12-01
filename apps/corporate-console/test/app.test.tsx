@@ -18,8 +18,19 @@ const loc = (n: number) => ({
   address: { line1: null, line2: null, city: "Town", regionCode: "ST", postalCode: null, countryCode: "US" }, latitude: null, longitude: null, phone: null,
 });
 
+const staff = {
+  list: vi.fn(async () => ({ members: [], invitations: [] })),
+  invite: vi.fn(async (_o: string, body: { email: string; roleKey: string; locationId?: string }) => ({ id: "00000000-0000-4000-8000-0000000000aa", email: body.email,
+    roleKey: body.roleKey, roleName: "x", locationId: body.locationId ?? null, locationName: body.locationId ? "Store 1" : null, status: "pending",
+    invitedByEmail: null, createdAt: "2026-12-01T00:00:00Z", expiresAt: "2026-12-15T00:00:00Z" })),
+  cancelInvite: vi.fn(), remove: vi.fn(),
+  myInvitations: vi.fn(async () => ({ emailVerified: true, invitations: [] })),
+  accept: vi.fn(),
+};
+
 function api(orgPerms: Permission[], listLocations = vi.fn(async () => ({ items: [loc(1)], nextCursor: null })), extra: object = {}) {
   return {
+    staff,
     ...extra,
     organizationBySlug: async () => ORG,
     listLocations,
@@ -55,6 +66,30 @@ describe("corporate console", () => {
   it("blocks direct links outside the role", async () => {
     renderAt("/audit", api(["organization.read"]));
     await waitFor(() => expect(screen.getByText("Not part of your role")).toBeTruthy());
+  });
+
+  it("invites to a store role with a store, linking to the franchise portal, and to corporate roles", async () => {
+    const withPortal = readConfig({ VITE_TOGIVA_API_URL: "https://api.example.test", VITE_TOGIVA_ORGANIZATION_SLUG: "mr-cow", VITE_FRANCHISE_PORTAL_URL: "https://portal.example.test/" });
+    render(<MemoryRouter initialEntries={["/staff"]}><App config={withPortal} auth={auth} api={api(["staff.read", "staff.manage", "location.read"])} /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: "Invite someone" }));
+    fireEvent.change(await screen.findByLabelText("Their email"), { target: { value: "cashier@example.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create invitation" }));
+    await waitFor(() => expect(screen.getByText("Choose the store they'll work at.")).toBeTruthy());
+    fireEvent.change(screen.getByLabelText("Store"), { target: { value: loc(1).id } });
+    fireEvent.click(screen.getByRole("button", { name: "Create invitation" }));
+    await waitFor(() => expect(screen.getByText("Invitation ready")).toBeTruthy());
+    expect(staff.invite).toHaveBeenLastCalledWith(ORG.id, { email: "cashier@example.test", roleKey: "store_employee", locationId: loc(1).id });
+    expect((screen.getByLabelText("Invitation link") as HTMLInputElement).value).toBe("https://portal.example.test/join");
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Invite someone" }));
+    fireEvent.change(await screen.findByLabelText("Their email"), { target: { value: "cfo@example.test" } });
+    fireEvent.click(screen.getByLabelText(/Corporate analyst/));
+    expect(screen.queryByLabelText("Store")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Create invitation" }));
+    await waitFor(() => expect(screen.getByText("Invitation ready")).toBeTruthy());
+    expect(staff.invite).toHaveBeenLastCalledWith(ORG.id, { email: "cfo@example.test", roleKey: "corporate_analyst" });
+    expect((screen.getByLabelText("Invitation link") as HTMLInputElement).value).toBe(`${window.location.origin}/join`);
   });
 
   it("sends store-only staff to the franchise portal", async () => {
