@@ -35,9 +35,22 @@ const checkout = {
   release: vi.fn(async (_o: string, _l: string, _r: string) => undefined),
 };
 
+const activityRow = { id: "purchase:1", kind: "purchase", occurredAt: "2026-11-26T19:02:00Z", membershipNumber: "4631987463", memberName: "Sam R.", points: 650,
+  amountMinor: 650, orderReference: "1042", description: "Purchase", status: "earned" };
+const store = {
+  member: vi.fn(async (_o: string, _l: string, n: string) => {
+    if (n !== "4631987463") throw new TogivaApiError(404, "not_found", "No member has that number");
+    return { member: { organizationCustomerId: "oc1", membershipNumber: n, displayName: "Sam R.", status: "active", memberSince: "2026-10-01T00:00:00Z",
+      availablePoints: 1000, pendingPoints: 0, lastVisitAt: "2026-11-26T19:02:00Z" }, activity: [activityRow] };
+  }),
+  activity: vi.fn(async () => ({ items: [activityRow, { ...activityRow, id: "request:1", kind: "points_request", description: "Missing points request", status: "pending", orderReference: "1077" }], nextCursor: null })),
+  missingPoints: vi.fn(async (_o: string, _l: string, body: { membershipNumber: string }) => ({ id: "adj1", points: 725, membershipNumber: body.membershipNumber, status: "pending" })),
+};
+
 function api(locations: Record<string, Permission[]>, orgPerms: Permission[] = []) {
   return {
     checkout,
+    store,
     organizationBySlug: async () => ORG,
     getLocation: async (_o: string, id: string) => ({
       id, organizationId: ORG.id, storeCode: id === A ? "A-01" : "B-02", name: id === A ? "Alpha Store" : "Beta Store", status: "active", loyaltyParticipating: true,
@@ -129,5 +142,43 @@ describe("franchise portal", () => {
     expect(screen.queryByText("Earn points")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(checkout.release).toHaveBeenCalledWith(ORG.id, A, RES));
+  });
+
+  it("lets a manager look up a member, see store activity and ask corporate for missing points", async () => {
+    renderAt("/loyalty", api({ [A]: ["location.read", "customer.read_membership", "loyalty.read", "loyalty.adjust.request"] }));
+    await waitFor(() => expect(screen.getByText("Rewards activity at this store")).toBeTruthy());
+    expect(navLabels()).toContain("Loyalty");
+    await waitFor(() => expect(screen.getByText("Waiting for corporate")).toBeTruthy());
+    expect(store.activity).toHaveBeenCalledWith(ORG.id, A, { limit: 25, cursor: undefined });
+
+    fireEvent.change(screen.getByLabelText("Membership number"), { target: { value: "0000000000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    await waitFor(() => expect(screen.getByText(/No member has that number/)).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText("Membership number"), { target: { value: "4631987463" } });
+    fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    await waitFor(() => expect(screen.getByText("Sam R.", { selector: ".member-found__name" })).toBeTruthy());
+    expect(screen.getByText("1,000")).toBeTruthy();
+
+    const found = document.querySelector(".member-found") as HTMLElement;
+    fireEvent.click(within(found).getByRole("button", { name: "Request missing points" }));
+    const dialog = await screen.findByRole("dialog");
+    expect((within(dialog).getByLabelText("Membership number") as HTMLInputElement).value).toBe("4631987463");
+    fireEvent.change(within(dialog).getByLabelText("POS order number"), { target: { value: "1099" } });
+    fireEvent.change(within(dialog).getByLabelText("Food and drink total"), { target: { value: "7.25" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send to corporate" }));
+    await waitFor(() => expect(store.missingPoints).toHaveBeenCalled());
+    expect(store.missingPoints.mock.calls[0]![2]).toMatchObject({ membershipNumber: "4631987463", orderReference: "1099", purchaseAmountMinor: 725 });
+    await waitFor(() => expect(screen.getByText(/Asked for 725 points/)).toBeTruthy());
+  });
+
+  it("lets a cashier look up a member without store activity or requests", async () => {
+    renderAt("/loyalty", api({ [A]: ["location.read", "customer.identify", "customer.read_membership"] }));
+    fireEvent.change(await screen.findByLabelText("Membership number"), { target: { value: "4631987463" } });
+    fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    await waitFor(() => expect(screen.getByText("Sam R.", { selector: ".member-found__name" })).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Request missing points" })).toBeNull();
+    expect(screen.queryByText("Rewards activity at this store")).toBeNull();
+    expect(store.activity).not.toHaveBeenCalled();
   });
 });

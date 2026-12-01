@@ -421,6 +421,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/locations/{locationId}/loyalty/members/{membershipNumber}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a member by membership number: balance and what they did at this store
+         * @description Shows first name and last initial only, never contact details. Each lookup is audited.
+         */
+        get: operations["getStoreMember"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/locations/{locationId}/loyalty/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Loyalty activity at this store, newest first
+         * @description Member orders linked at the counter (and the points they earned), rewards and deals applied, and points requests with their status.
+         */
+        get: operations["listStoreActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/locations/{locationId}/loyalty/missing-points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for points a member missed on a purchase at this store
+         * @description Points are worked out from the receipt amount with the base earning rate in effect that day. Creates a pending request for corporate to approve. One claim per order; an order already linked at the counter can't be claimed. Receipts up to 30 days old.
+         */
+        post: operations["requestMissingPoints"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/loyalty/adjustments": {
         parameters: {
             query?: never;
@@ -460,6 +520,106 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/loyalty/program": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rewards program and its current settings
+         * @description program is null until the organization saves its first settings.
+         */
+        get: operations["getProgramSettings"];
+        /**
+         * Save program settings (publishes a new version now)
+         * @description Creates the program on first save. Each save publishes a new immutable version effective immediately; purchases made earlier keep the rules that applied then. Tiers and bonus rules carry over.
+         */
+        put: operations["updateProgramSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/loyalty/rewards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every reward on the menu, any status, cheapest first */
+        get: operations["listRewardCatalog"];
+        put?: never;
+        /** Add a reward to the menu */
+        post: operations["createReward"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/loyalty/rewards/{rewardId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a reward (price, status, stores, ...)
+         * @description Rewards already on a member's order keep the points they were added for.
+         */
+        patch: operations["updateReward"];
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/deals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every deal and sign-up gift, any status */
+        get: operations["listDealCatalog"];
+        put?: never;
+        /**
+         * Create a deal or sign-up gift
+         * @description A sign-up gift (audience new_members) is granted to members who join while it is active.
+         */
+        post: operations["createDeal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/deals/{dealId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a deal */
+        patch: operations["updateDeal"];
         trace?: never;
     };
 }
@@ -2208,6 +2368,7 @@ export interface operations {
                         id: string;
                         /** Format: uuid */
                         organizationCustomerId: string;
+                        membershipNumber: string;
                         /** Format: uuid */
                         locationId: string | null;
                         points: number;
@@ -2224,6 +2385,12 @@ export interface operations {
                         ledgerEntryId: string | null;
                         /** Format: date-time */
                         createdAt: string;
+                        /** @enum {string} */
+                        kind: "correction" | "missing_purchase";
+                        locationName: string | null;
+                        orderReference: string | null;
+                        purchasedOn: string | null;
+                        purchaseAmountMinor: number | null;
                     };
                 };
             };
@@ -2265,6 +2432,253 @@ export interface operations {
             };
         };
     };
+    getStoreMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                locationId: string;
+                membershipNumber: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        member: {
+                            /** Format: uuid */
+                            organizationCustomerId: string;
+                            membershipNumber: string;
+                            displayName: string;
+                            /** @enum {string} */
+                            status: "active" | "suspended" | "closed";
+                            /** Format: date-time */
+                            memberSince: string;
+                            availablePoints: number;
+                            pendingPoints: number;
+                            /** Format: date-time */
+                            lastVisitAt: string | null;
+                        };
+                        activity: {
+                            id: string;
+                            /** @enum {string} */
+                            kind: "purchase" | "reward_applied" | "deal_applied" | "points_request";
+                            /** Format: date-time */
+                            occurredAt: string;
+                            membershipNumber: string;
+                            memberName: string;
+                            points: number | null;
+                            amountMinor: number | null;
+                            orderReference: string | null;
+                            description: string;
+                            status: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listStoreActivity: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                locationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            /** @enum {string} */
+                            kind: "purchase" | "reward_applied" | "deal_applied" | "points_request";
+                            /** Format: date-time */
+                            occurredAt: string;
+                            membershipNumber: string;
+                            memberName: string;
+                            points: number | null;
+                            amountMinor: number | null;
+                            orderReference: string | null;
+                            description: string;
+                            status: string | null;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    requestMissingPoints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                locationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    membershipNumber: string;
+                    orderReference: string;
+                    /** Format: date */
+                    purchasedOn: string;
+                    purchaseAmountMinor: number;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        organizationCustomerId: string;
+                        membershipNumber: string;
+                        /** Format: uuid */
+                        locationId: string | null;
+                        points: number;
+                        qualifyingAmountMinor: number;
+                        reason: string;
+                        /** @enum {string} */
+                        status: "pending" | "approved" | "rejected" | "applied";
+                        /** Format: uuid */
+                        requestedBy: string;
+                        /** Format: uuid */
+                        reviewedBy: string | null;
+                        /** Format: date-time */
+                        reviewedAt: string | null;
+                        ledgerEntryId: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** @enum {string} */
+                        kind: "correction" | "missing_purchase";
+                        locationName: string | null;
+                        orderReference: string | null;
+                        purchasedOn: string | null;
+                        purchaseAmountMinor: number | null;
+                    };
+                };
+            };
+            /** @description validation_failed, loyalty_program_unavailable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description conflict, order_already_associated */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     listAdjustments: {
         parameters: {
             query?: {
@@ -2292,6 +2706,7 @@ export interface operations {
                             id: string;
                             /** Format: uuid */
                             organizationCustomerId: string;
+                            membershipNumber: string;
                             /** Format: uuid */
                             locationId: string | null;
                             points: number;
@@ -2308,6 +2723,12 @@ export interface operations {
                             ledgerEntryId: string | null;
                             /** Format: date-time */
                             createdAt: string;
+                            /** @enum {string} */
+                            kind: "correction" | "missing_purchase";
+                            locationName: string | null;
+                            orderReference: string | null;
+                            purchasedOn: string | null;
+                            purchaseAmountMinor: number | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -2370,6 +2791,7 @@ export interface operations {
                         id: string;
                         /** Format: uuid */
                         organizationCustomerId: string;
+                        membershipNumber: string;
                         /** Format: uuid */
                         locationId: string | null;
                         points: number;
@@ -2386,6 +2808,12 @@ export interface operations {
                         ledgerEntryId: string | null;
                         /** Format: date-time */
                         createdAt: string;
+                        /** @enum {string} */
+                        kind: "correction" | "missing_purchase";
+                        locationName: string | null;
+                        orderReference: string | null;
+                        purchasedOn: string | null;
+                        purchaseAmountMinor: number | null;
                     };
                 };
             };
@@ -2458,6 +2886,7 @@ export interface operations {
                         id: string;
                         /** Format: uuid */
                         organizationCustomerId: string;
+                        membershipNumber: string;
                         /** Format: uuid */
                         locationId: string | null;
                         points: number;
@@ -2474,6 +2903,12 @@ export interface operations {
                         ledgerEntryId: string | null;
                         /** Format: date-time */
                         createdAt: string;
+                        /** @enum {string} */
+                        kind: "correction" | "missing_purchase";
+                        locationName: string | null;
+                        orderReference: string | null;
+                        purchasedOn: string | null;
+                        purchaseAmountMinor: number | null;
                     };
                 };
             };
@@ -2515,6 +2950,757 @@ export interface operations {
             };
             /** @description conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getProgramSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        program: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "draft" | "active" | "retired";
+                            currency: string;
+                            version: number;
+                            /** Format: date-time */
+                            publishedAt: string | null;
+                            settings: {
+                                name: string;
+                                pointsPerUnit: number;
+                                /** @enum {string} */
+                                rounding: "floor" | "round" | "ceil";
+                                eligibleAmountInclude: ("subtotal" | "discount" | "tax" | "tip" | "service_charge" | "fee")[];
+                                pendingPeriodSeconds: number;
+                                inactivityExpiryMonths: number | null;
+                                pointsExpireAfterMonths: number | null;
+                            };
+                            otherRuleCount: number;
+                            tierCount: number;
+                        } | null;
+                    };
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateProgramSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    pointsPerUnit: number;
+                    /** @enum {string} */
+                    rounding: "floor" | "round" | "ceil";
+                    eligibleAmountInclude: ("subtotal" | "discount" | "tax" | "tip" | "service_charge" | "fee")[];
+                    pendingPeriodSeconds: number;
+                    inactivityExpiryMonths: number | null;
+                    pointsExpireAfterMonths: number | null;
+                    currency: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "draft" | "active" | "retired";
+                        currency: string;
+                        version: number;
+                        /** Format: date-time */
+                        publishedAt: string | null;
+                        settings: {
+                            name: string;
+                            pointsPerUnit: number;
+                            /** @enum {string} */
+                            rounding: "floor" | "round" | "ceil";
+                            eligibleAmountInclude: ("subtotal" | "discount" | "tax" | "tip" | "service_charge" | "fee")[];
+                            pendingPeriodSeconds: number;
+                            inactivityExpiryMonths: number | null;
+                            pointsExpireAfterMonths: number | null;
+                        };
+                        otherRuleCount: number;
+                        tierCount: number;
+                    };
+                };
+            };
+            /** @description validation_failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listRewardCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            description: string | null;
+                            /** @enum {string} */
+                            category: "food" | "drink" | "side" | "upgrade" | "discount" | "merchandise" | "birthday" | "exclusive" | "limited_time" | "surprise";
+                            pointsCost: number;
+                            /** @enum {string} */
+                            status: "draft" | "active" | "paused" | "retired";
+                            imageRef: string | null;
+                            posDiscountRef: string | null;
+                            /** Format: date-time */
+                            availableFrom: string | null;
+                            /** Format: date-time */
+                            availableUntil: string | null;
+                            locationIds: string[] | null;
+                            perCustomerLimit: number | null;
+                            /** @enum {string|null} */
+                            perCustomerLimitPeriod: "day" | "week" | "month" | "year" | "lifetime" | null;
+                            holdTtlSeconds: number;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createReward: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @default null */
+                    description?: string | null;
+                    /** @enum {string} */
+                    category: "food" | "drink" | "side" | "upgrade" | "discount" | "merchandise" | "birthday" | "exclusive" | "limited_time" | "surprise";
+                    pointsCost: number;
+                    /**
+                     * @default draft
+                     * @enum {string}
+                     */
+                    status?: "draft" | "active" | "paused" | "retired";
+                    /** @default null */
+                    imageRef?: string | null;
+                    /** @default null */
+                    posDiscountRef?: string | null;
+                    /**
+                     * Format: date-time
+                     * @default null
+                     */
+                    availableFrom?: string | null;
+                    /**
+                     * Format: date-time
+                     * @default null
+                     */
+                    availableUntil?: string | null;
+                    /** @default null */
+                    locationIds?: string[] | null;
+                    /** @default null */
+                    perCustomerLimit?: number | null;
+                    /**
+                     * @default null
+                     * @enum {string|null}
+                     */
+                    perCustomerLimitPeriod?: "day" | "week" | "month" | "year" | "lifetime" | null;
+                    /** @default 1800 */
+                    holdTtlSeconds?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        description: string | null;
+                        /** @enum {string} */
+                        category: "food" | "drink" | "side" | "upgrade" | "discount" | "merchandise" | "birthday" | "exclusive" | "limited_time" | "surprise";
+                        pointsCost: number;
+                        /** @enum {string} */
+                        status: "draft" | "active" | "paused" | "retired";
+                        imageRef: string | null;
+                        posDiscountRef: string | null;
+                        /** Format: date-time */
+                        availableFrom: string | null;
+                        /** Format: date-time */
+                        availableUntil: string | null;
+                        locationIds: string[] | null;
+                        perCustomerLimit: number | null;
+                        /** @enum {string|null} */
+                        perCustomerLimitPeriod: "day" | "week" | "month" | "year" | "lifetime" | null;
+                        holdTtlSeconds: number;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description validation_failed, loyalty_program_unavailable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateReward: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                rewardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    description?: string | null;
+                    /** @enum {string} */
+                    category?: "food" | "drink" | "side" | "upgrade" | "discount" | "merchandise" | "birthday" | "exclusive" | "limited_time" | "surprise";
+                    pointsCost?: number;
+                    /** @enum {string} */
+                    status?: "draft" | "active" | "paused" | "retired";
+                    imageRef?: string | null;
+                    posDiscountRef?: string | null;
+                    /** Format: date-time */
+                    availableFrom?: string | null;
+                    /** Format: date-time */
+                    availableUntil?: string | null;
+                    locationIds?: string[] | null;
+                    perCustomerLimit?: number | null;
+                    /** @enum {string|null} */
+                    perCustomerLimitPeriod?: "day" | "week" | "month" | "year" | "lifetime" | null;
+                    holdTtlSeconds?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        description: string | null;
+                        /** @enum {string} */
+                        category: "food" | "drink" | "side" | "upgrade" | "discount" | "merchandise" | "birthday" | "exclusive" | "limited_time" | "surprise";
+                        pointsCost: number;
+                        /** @enum {string} */
+                        status: "draft" | "active" | "paused" | "retired";
+                        imageRef: string | null;
+                        posDiscountRef: string | null;
+                        /** Format: date-time */
+                        availableFrom: string | null;
+                        /** Format: date-time */
+                        availableUntil: string | null;
+                        locationIds: string[] | null;
+                        perCustomerLimit: number | null;
+                        /** @enum {string|null} */
+                        perCustomerLimitPeriod: "day" | "week" | "month" | "year" | "lifetime" | null;
+                        holdTtlSeconds: number;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description validation_failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listDealCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            description: string | null;
+                            imageRef: string | null;
+                            /** @enum {string} */
+                            dealType: "free_item" | "fixed_price" | "amount_off" | "percent_off";
+                            amountMinor: number | null;
+                            percentOff: number | null;
+                            currency: string | null;
+                            minPurchaseMinor: number;
+                            /** @enum {string} */
+                            audience: "all_members" | "new_members";
+                            validDaysAfterJoin: number | null;
+                            perCustomerLimit: number | null;
+                            /** @enum {string|null} */
+                            perCustomerLimitPeriod: "day" | "week" | "month" | "year" | "lifetime" | null;
+                            /** Format: date-time */
+                            startsAt: string | null;
+                            /** Format: date-time */
+                            endsAt: string | null;
+                            locationIds: string[] | null;
+                            holdTtlSeconds: number;
+                            posDiscountRef: string | null;
+                            /** @enum {string} */
+                            status: "draft" | "active" | "paused" | "retired";
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createDeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @default null */
+                    description?: string | null;
+                    /** @default null */
+                    imageRef?: string | null;
+                    /** @enum {string} */
+                    dealType: "free_item" | "fixed_price" | "amount_off" | "percent_off";
+                    /** @default null */
+                    amountMinor?: number | null;
+                    /** @default null */
+                    percentOff?: number | null;
+                    /** @default null */
+                    currency?: string | null;
+                    /** @default 0 */
+                    minPurchaseMinor?: number;
+                    /**
+                     * @default all_members
+                     * @enum {string}
+                     */
+                    audience?: "all_members" | "new_members";
+                    /** @default null */
+                    validDaysAfterJoin?: number | null;
+                    /** @default null */
+                    perCustomerLimit?: number | null;
+                    /**
+                     * @default null
+                     * @enum {string|null}
+                     */
+                    perCustomerLimitPeriod?: "day" | "week" | "month" | "year" | "lifetime" | null;
+                    /**
+                     * Format: date-time
+                     * @default null
+                     */
+                    startsAt?: string | null;
+                    /**
+                     * Format: date-time
+                     * @default null
+                     */
+                    endsAt?: string | null;
+                    /** @default null */
+                    locationIds?: string[] | null;
+                    /** @default 1800 */
+                    holdTtlSeconds?: number;
+                    /** @default null */
+                    posDiscountRef?: string | null;
+                    /**
+                     * @default draft
+                     * @enum {string}
+                     */
+                    status?: "draft" | "active" | "paused" | "retired";
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        description: string | null;
+                        imageRef: string | null;
+                        /** @enum {string} */
+                        dealType: "free_item" | "fixed_price" | "amount_off" | "percent_off";
+                        amountMinor: number | null;
+                        percentOff: number | null;
+                        currency: string | null;
+                        minPurchaseMinor: number;
+                        /** @enum {string} */
+                        audience: "all_members" | "new_members";
+                        validDaysAfterJoin: number | null;
+                        perCustomerLimit: number | null;
+                        /** @enum {string|null} */
+                        perCustomerLimitPeriod: "day" | "week" | "month" | "year" | "lifetime" | null;
+                        /** Format: date-time */
+                        startsAt: string | null;
+                        /** Format: date-time */
+                        endsAt: string | null;
+                        locationIds: string[] | null;
+                        holdTtlSeconds: number;
+                        posDiscountRef: string | null;
+                        /** @enum {string} */
+                        status: "draft" | "active" | "paused" | "retired";
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description validation_failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateDeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                dealId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    description?: string | null;
+                    imageRef?: string | null;
+                    /** @enum {string} */
+                    dealType?: "free_item" | "fixed_price" | "amount_off" | "percent_off";
+                    amountMinor?: number | null;
+                    percentOff?: number | null;
+                    currency?: string | null;
+                    minPurchaseMinor?: number;
+                    /** @enum {string} */
+                    audience?: "all_members" | "new_members";
+                    validDaysAfterJoin?: number | null;
+                    perCustomerLimit?: number | null;
+                    /** @enum {string|null} */
+                    perCustomerLimitPeriod?: "day" | "week" | "month" | "year" | "lifetime" | null;
+                    /** Format: date-time */
+                    startsAt?: string | null;
+                    /** Format: date-time */
+                    endsAt?: string | null;
+                    locationIds?: string[] | null;
+                    holdTtlSeconds?: number;
+                    posDiscountRef?: string | null;
+                    /** @enum {string} */
+                    status?: "draft" | "active" | "paused" | "retired";
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        description: string | null;
+                        imageRef: string | null;
+                        /** @enum {string} */
+                        dealType: "free_item" | "fixed_price" | "amount_off" | "percent_off";
+                        amountMinor: number | null;
+                        percentOff: number | null;
+                        currency: string | null;
+                        minPurchaseMinor: number;
+                        /** @enum {string} */
+                        audience: "all_members" | "new_members";
+                        validDaysAfterJoin: number | null;
+                        perCustomerLimit: number | null;
+                        /** @enum {string|null} */
+                        perCustomerLimitPeriod: "day" | "week" | "month" | "year" | "lifetime" | null;
+                        /** Format: date-time */
+                        startsAt: string | null;
+                        /** Format: date-time */
+                        endsAt: string | null;
+                        locationIds: string[] | null;
+                        holdTtlSeconds: number;
+                        posDiscountRef: string | null;
+                        /** @enum {string} */
+                        status: "draft" | "active" | "paused" | "retired";
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description validation_failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description not_found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

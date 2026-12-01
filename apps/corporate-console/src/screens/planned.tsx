@@ -16,8 +16,6 @@ export const plannedScreens = [
   planned("/franchisees", "Franchisees", "users", "Phase 6", "Franchise owners, their entities and the stores they operate."),
   planned("/analytics", "Reporting", "chart", "Phase 6", "Network, regional and store comparisons from TOGIVA's daily aggregates."),
   planned("/customers", "Customers", "user", "Phase 6", "Member lookup with privacy controls and support tools."),
-  planned("/loyalty", "Loyalty program", "wallet", "Phase 4", "Earning rules, tiers and program versions. Mr. Cow's earning rates and tiers are still to be provided."),
-  planned("/rewards", "Rewards", "gift", "Phase 4", "The reward catalog, store eligibility and inventory."),
   planned("/campaigns", "Campaigns", "megaphone", "Phase 6", "Network, regional and store campaigns and member offers."),
   planned("/pos", "POS integrations", "plug", "Phase 7", "Clover connections, webhook health and reconciliation across stores."),
   planned("/support", "Support cases", "support", "Phase 6", "Cases raised by franchise teams: disputes, POS issues and account problems."),

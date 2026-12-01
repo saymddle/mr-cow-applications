@@ -18,8 +18,9 @@ const loc = (n: number) => ({
   address: { line1: null, line2: null, city: "Town", regionCode: "ST", postalCode: null, countryCode: "US" }, latitude: null, longitude: null, phone: null,
 });
 
-function api(orgPerms: Permission[], listLocations = vi.fn(async () => ({ items: [loc(1)], nextCursor: null }))) {
+function api(orgPerms: Permission[], listLocations = vi.fn(async () => ({ items: [loc(1)], nextCursor: null })), extra: object = {}) {
   return {
+    ...extra,
     organizationBySlug: async () => ORG,
     listLocations,
     me: async () => ({
@@ -59,5 +60,91 @@ describe("corporate console", () => {
   it("sends store-only staff to the franchise portal", async () => {
     renderAt("/", api([]));
     await waitFor(() => expect(screen.getByText("Corporate access required")).toBeTruthy());
+  });
+});
+
+const programBody = (version: number, pointsPerUnit: number) => ({
+  id: "00000000-0000-4000-8000-0000000000f1", status: "active", currency: "USD", version, publishedAt: "2026-11-30T18:00:00Z", otherRuleCount: 0, tierCount: 0,
+  settings: { name: "Mr. Cow Rewards", pointsPerUnit, rounding: "floor", eligibleAmountInclude: ["subtotal", "discount"], pendingPeriodSeconds: 0, inactivityExpiryMonths: 12, pointsExpireAfterMonths: null },
+});
+
+function adminApi(perms: Permission[]) {
+  const admin = {
+    program: {
+      get: vi.fn(async () => ({ program: null })),
+      save: vi.fn(async (_o: string, body: { pointsPerUnit: number }) => programBody(1, body.pointsPerUnit)),
+    },
+    rewards: {
+      list: vi.fn(async () => ({ items: [] as unknown[] })),
+      create: vi.fn(async (_o: string, body: { name: string }) => ({ id: "r-new", ...body })),
+      update: vi.fn(),
+    },
+    deals: {
+      list: vi.fn(async () => ({ items: [] as unknown[] })),
+      create: vi.fn(async (_o: string, body: { name: string }) => ({ id: "d-new", ...body })),
+      update: vi.fn(),
+    },
+    adjustments: {
+      list: vi.fn(async () => ({ nextCursor: null, items: [{ id: "adj-1", organizationCustomerId: "oc", membershipNumber: "4821930057", locationId: null, points: 1100,
+        qualifyingAmountMinor: 1100, reason: "Forgot code, order 1042", status: "pending", requestedBy: "someone-else", reviewedBy: null, reviewedAt: null, ledgerEntryId: null, createdAt: "2026-11-30T17:00:00Z" }] })),
+      decide: vi.fn(async () => ({})),
+    },
+  };
+  return { client: api(perms, undefined, { admin }), admin };
+}
+
+describe("loyalty administration", () => {
+  it("starts the program from its settings", async () => {
+    const { client, admin } = adminApi(["loyalty.read", "loyalty.configure"]);
+    renderAt("/loyalty", client);
+    await waitFor(() => expect(screen.getByText("Not set up yet")).toBeTruthy());
+    fireEvent.change(screen.getByLabelText("Points per $1 spent"), { target: { value: "100" } });
+    expect(screen.getByText("A $5.50 purchase earns 550 points.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Balance expires after (months without a visit)"), { target: { value: "12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Start the program" }));
+    await waitFor(() => expect(screen.getByText("Live · version 1")).toBeTruthy());
+    expect(admin.program.save).toHaveBeenCalledWith(ORG.id, {
+      name: "Rewards", currency: "USD", pointsPerUnit: 100, rounding: "floor", eligibleAmountInclude: ["subtotal", "discount"],
+      pendingPeriodSeconds: 0, inactivityExpiryMonths: 12, pointsExpireAfterMonths: null,
+    });
+  });
+
+  it("shows settings read-only without the configure permission, and lets an approver review corrections", async () => {
+    const { client, admin } = adminApi(["loyalty.read", "loyalty.adjust.approve"]);
+    admin.program.get.mockResolvedValue({ program: programBody(3, 100) } as never);
+    renderAt("/loyalty", client);
+    await waitFor(() => expect(screen.getByText("Live · version 3")).toBeTruthy());
+    expect((screen.getByLabelText("Points per $1 spent") as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Save and publish" })).toBeNull();
+    await waitFor(() => expect(screen.getByRole("cell", { name: "4821930057" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(admin.adjustments.decide).toHaveBeenCalledWith(ORG.id, "adj-1", { decision: "approve" }));
+    await waitFor(() => expect(screen.getByText("Nothing to review")).toBeTruthy());
+  });
+
+  it("adds a reward and the sign-up gift", async () => {
+    const { client, admin } = adminApi(["rewards.read", "rewards.manage", "location.read"]);
+    renderAt("/rewards", client);
+    await waitFor(() => expect(screen.getByText("No rewards yet")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Add reward" }));
+    let dialog = within(screen.getByRole("dialog", { name: "Add a reward" }));
+    fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Mr. Cow Classic" } });
+    fireEvent.change(dialog.getByLabelText("Points"), { target: { value: "5,000" } });
+    fireEvent.change(dialog.getByLabelText("Status"), { target: { value: "active" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(admin.rewards.create).toHaveBeenCalled());
+    expect(admin.rewards.create.mock.calls[0]![1]).toMatchObject({ name: "Mr. Cow Classic", pointsCost: 5000, category: "food", status: "active", locationIds: null, holdTtlSeconds: 1800 });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add deal" }));
+    dialog = within(screen.getByRole("dialog", { name: "Add a deal" }));
+    fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Free milk tea" } });
+    fireEvent.click(dialog.getByLabelText("Sign-up gift: give it once to each new member when they join"));
+    fireEvent.change(dialog.getByLabelText("Status"), { target: { value: "active" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(admin.deals.create).toHaveBeenCalled());
+    expect(admin.deals.create.mock.calls[0]![1]).toMatchObject({
+      name: "Free milk tea", dealType: "free_item", audience: "new_members", validDaysAfterJoin: 7, perCustomerLimit: 1, perCustomerLimitPeriod: "lifetime",
+      minPurchaseMinor: 0, amountMinor: null, currency: "USD", status: "active",
+    });
   });
 });

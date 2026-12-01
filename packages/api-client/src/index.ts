@@ -112,6 +112,43 @@ export function createTogivaClient(options: TogivaClientOptions) {
       history: (organizationId: string, query: { cursor?: string; limit?: number; status?: "issued" | "completed" | "expired" | "cancelled" | "reversed" } = {}) =>
         call(raw.GET("/v1/me/organizations/{organizationId}/redemptions", { params: { path: { organizationId }, query } })),
     },
+    /** Corporate: program settings, reward menu, deals and point corrections. */
+    admin: {
+      program: {
+        get: (organizationId: string) => call(raw.GET("/v1/organizations/{organizationId}/loyalty/program", org(organizationId))),
+        save: (organizationId: string, body: RequestBodyOf<"updateProgramSettings">) =>
+          call(raw.PUT("/v1/organizations/{organizationId}/loyalty/program", { ...org(organizationId), body })),
+      },
+      rewards: {
+        list: (organizationId: string) => call(raw.GET("/v1/organizations/{organizationId}/loyalty/rewards", org(organizationId))),
+        create: (organizationId: string, body: RequestBodyOf<"createReward">) =>
+          call(raw.POST("/v1/organizations/{organizationId}/loyalty/rewards", { ...org(organizationId), body })),
+        update: (organizationId: string, rewardId: string, body: RequestBodyOf<"updateReward">) =>
+          call(raw.PATCH("/v1/organizations/{organizationId}/loyalty/rewards/{rewardId}", { params: { path: { organizationId, rewardId } }, body })),
+      },
+      deals: {
+        list: (organizationId: string) => call(raw.GET("/v1/organizations/{organizationId}/deals", org(organizationId))),
+        create: (organizationId: string, body: RequestBodyOf<"createDeal">) =>
+          call(raw.POST("/v1/organizations/{organizationId}/deals", { ...org(organizationId), body })),
+        update: (organizationId: string, dealId: string, body: RequestBodyOf<"updateDeal">) =>
+          call(raw.PATCH("/v1/organizations/{organizationId}/deals/{dealId}", { params: { path: { organizationId, dealId } }, body })),
+      },
+      adjustments: {
+        list: (organizationId: string, query: { cursor?: string; limit?: number; status?: "pending" | "approved" | "rejected" | "applied" } = {}) =>
+          call(raw.GET("/v1/organizations/{organizationId}/loyalty/adjustments", { params: { path: { organizationId }, query } })),
+        decide: (organizationId: string, adjustmentId: string, body: RequestBodyOf<"decideAdjustment">) =>
+          call(raw.POST("/v1/organizations/{organizationId}/loyalty/adjustments/{adjustmentId}/decision", { params: { path: { organizationId, adjustmentId } }, body })),
+      },
+    },
+    /** Store staff: find a member by number, the store's loyalty activity, and missing-points claims. */
+    store: {
+      member: (organizationId: string, locationId: string, membershipNumber: string) =>
+        call(raw.GET("/v1/organizations/{organizationId}/locations/{locationId}/loyalty/members/{membershipNumber}", { params: { path: { organizationId, locationId, membershipNumber } } })),
+      activity: (organizationId: string, locationId: string, query: { cursor?: string; limit?: number } = {}) =>
+        call(raw.GET("/v1/organizations/{organizationId}/locations/{locationId}/loyalty/activity", { params: { path: { organizationId, locationId }, query } })),
+      missingPoints: (organizationId: string, locationId: string, body: RequestBodyOf<"requestMissingPoints">) =>
+        call(raw.POST("/v1/organizations/{organizationId}/locations/{locationId}/loyalty/missing-points", { params: { path: { organizationId, locationId } }, body })),
+    },
     /** Staff at the counter: identify a member by their four-digit code, then apply what they hold. */
     checkout: {
       lookup: (organizationId: string, locationId: string, body: RequestBodyOf<"lookupConnectionCode">) =>

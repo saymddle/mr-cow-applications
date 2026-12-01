@@ -13,6 +13,7 @@ export const franchiseNav: Section[] = [
     items: [
       { to: "/", label: "Today", icon: "store" },
       { to: "/identify", label: "Identify customer", icon: "code", anyOf: ["customer.identify"], scope: "location" },
+      { to: "/loyalty", label: "Loyalty", icon: "wallet", anyOf: ["customer.read_membership", "loyalty.read", "loyalty.adjust.request"], scope: "location" },
       { to: "/transactions", label: "Transactions", icon: "receipt", anyOf: ["transactions.read"], scope: "location" },
     ],
   },
@@ -20,7 +21,6 @@ export const franchiseNav: Section[] = [
     label: "Insights",
     items: [
       { to: "/performance", label: "Store performance", icon: "chart", anyOf: ["analytics.location.read"], scope: "location" },
-      { to: "/loyalty", label: "Loyalty activity", icon: "wallet", anyOf: ["loyalty.read"], scope: "location" },
     ],
   },
   {
