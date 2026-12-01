@@ -68,6 +68,10 @@ export type HomeHighlightInput = RequestBodyOf<"createHomeHighlight">;
 export type HomeHighlightPatch = RequestBodyOf<"updateHomeHighlight">;
 export type HighlightTarget = HomeHighlightAdmin["buttonTarget"];
 export type ContentImage = ResponseOf<"uploadContentImage">;
+export type LocationRegister = ResponseOf<"getLocationRegister">;
+export type DemoRegisterSetting = ResponseOf<"getDemoRegister">;
+export type DemoSale = ResponseOf<"createDemoSale">;
+export type CreateDemoSaleRequest = RequestBodyOf<"createDemoSale">;
 export type HealthResponse = ResponseOf<"health">;
 
 /** Error envelope every TOGIVA Core error response uses. */

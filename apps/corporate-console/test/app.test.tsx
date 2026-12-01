@@ -89,6 +89,10 @@ function adminApi(perms: Permission[]) {
         qualifyingAmountMinor: 1100, reason: "Forgot code, order 1042", status: "pending", requestedBy: "someone-else", reviewedBy: null, reviewedAt: null, ledgerEntryId: null, createdAt: "2026-11-30T17:00:00Z" }] })),
       decide: vi.fn(async () => ({})),
     },
+    demoRegister: {
+      get: vi.fn(async () => ({ enabled: false, enabledAt: null })),
+      set: vi.fn(async (_o: string, enabled: boolean) => ({ enabled, enabledAt: enabled ? "2026-12-01T18:00:00Z" : null })),
+    },
   };
   return { client: api(perms, undefined, { admin }), admin };
 }
@@ -107,6 +111,15 @@ describe("loyalty administration", () => {
       name: "Rewards", currency: "USD", pointsPerUnit: 100, rounding: "floor", eligibleAmountInclude: ["subtotal", "discount"],
       pendingPeriodSeconds: 0, inactivityExpiryMonths: 12, pointsExpireAfterMonths: null,
     });
+  });
+
+  it("turns the demo register on and off", async () => {
+    const { client, admin } = adminApi(["loyalty.read", "loyalty.configure"]);
+    renderAt("/loyalty", client);
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Turn off" })).toBeTruthy());
+    expect(admin.demoRegister.set).toHaveBeenCalledWith(ORG.id, true);
+    expect(screen.getByText("On")).toBeTruthy();
   });
 
   it("shows settings read-only without the configure permission, and lets an approver review corrections", async () => {

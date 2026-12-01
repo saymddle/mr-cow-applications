@@ -148,6 +148,12 @@ export function createTogivaClient(options: TogivaClientOptions) {
         uploadImage: (organizationId: string, body: RequestBodyOf<"uploadContentImage">) =>
           call(raw.POST("/v1/organizations/{organizationId}/content-images", { ...org(organizationId), body })),
       },
+      /** The demo register that stands in for the POS until a real one is connected. */
+      demoRegister: {
+        get: (organizationId: string) => call(raw.GET("/v1/organizations/{organizationId}/demo-register", org(organizationId))),
+        set: (organizationId: string, enabled: boolean) =>
+          call(raw.PUT("/v1/organizations/{organizationId}/demo-register", { ...org(organizationId), body: { enabled } })),
+      },
       adjustments: {
         list: (organizationId: string, query: { cursor?: string; limit?: number; status?: "pending" | "approved" | "rejected" | "applied" } = {}) =>
           call(raw.GET("/v1/organizations/{organizationId}/loyalty/adjustments", { params: { path: { organizationId }, query } })),
@@ -163,6 +169,17 @@ export function createTogivaClient(options: TogivaClientOptions) {
         call(raw.GET("/v1/organizations/{organizationId}/locations/{locationId}/loyalty/activity", { params: { path: { organizationId, locationId }, query } })),
       missingPoints: (organizationId: string, locationId: string, body: RequestBodyOf<"requestMissingPoints">) =>
         call(raw.POST("/v1/organizations/{organizationId}/locations/{locationId}/loyalty/missing-points", { params: { path: { organizationId, locationId } }, body })),
+    },
+    /** Which register a store links orders against, and the demo register's sales. */
+    register: {
+      get: (organizationId: string, locationId: string) =>
+        call(raw.GET("/v1/organizations/{organizationId}/locations/{locationId}/register", { params: { path: { organizationId, locationId } } })),
+      demoSales: (organizationId: string, locationId: string) =>
+        call(raw.GET("/v1/organizations/{organizationId}/locations/{locationId}/demo-register/sales", { params: { path: { organizationId, locationId } } })),
+      ringUp: (organizationId: string, locationId: string, body: RequestBodyOf<"createDemoSale">) =>
+        call(raw.POST("/v1/organizations/{organizationId}/locations/{locationId}/demo-register/sales", { params: { path: { organizationId, locationId } }, body })),
+      refund: (organizationId: string, locationId: string, saleId: string) =>
+        call(raw.POST("/v1/organizations/{organizationId}/locations/{locationId}/demo-register/sales/{saleId}/refund", { params: { path: { organizationId, locationId, saleId } } })),
     },
     /** Staff at the counter: identify a member by their four-digit code, then apply what they hold. */
     checkout: {

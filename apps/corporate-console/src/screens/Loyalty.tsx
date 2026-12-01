@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { TogivaApiError } from "@mrcow/api-client";
 import { hasOrganizationPermission, useSession } from "@mrcow/auth";
-import type { AdjustmentRequestSummary, LoyaltyProgramAdmin, ProgramSettingsRequest, StaffMembership } from "@mrcow/shared-types";
+import type { AdjustmentRequestSummary, DemoRegisterSetting, LoyaltyProgramAdmin, ProgramSettingsRequest, StaffMembership } from "@mrcow/shared-types";
 import { Button, Card, EmptyState, ErrorState, Field, LoadingState, PageHeader, StatusPill, Table, useToast } from "@mrcow/ui";
 import { asApiError, Check, errorText, money, Select } from "./forms";
 
@@ -128,9 +128,57 @@ export function LoyaltyScreen({ organizationId, currency, membership }: { organi
             </Card>
           )
         ) : null}
+        {canRead ? <DemoRegister organizationId={organizationId} canConfigure={canConfigure} /> : null}
         {canApprove ? <Corrections organizationId={organizationId} /> : null}
       </div>
     </>
+  );
+}
+
+/**
+ * The demo register stands in for the stores' POS until Clover is connected,
+ * so stores can ring up orders and members earn points end to end.
+ */
+function DemoRegister({ organizationId, canConfigure }: { organizationId: string; canConfigure: boolean }) {
+  const { api } = useSession();
+  const toast = useToast();
+  const [setting, setSetting] = useState<DemoRegisterSetting | null>(null);
+  const [error, setError] = useState<TogivaApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api.admin.demoRegister.get(organizationId).then(setSetting, (e) => setError(asApiError(e)));
+  }, [api, organizationId]);
+
+  const flip = async () => {
+    if (!setting) return;
+    setBusy(true);
+    try {
+      const next = await api.admin.demoRegister.set(organizationId, !setting.enabled);
+      setSetting(next);
+      toast(next.enabled ? "Demo register is on. Stores see it in their menu." : "Demo register is off.", "success");
+    } catch (e) {
+      toast(asApiError(e).message, "danger");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <div className="ui-row program-head">
+        <h2 className="card-title">Demo register</h2>
+        {setting ? <StatusPill tone={setting.enabled ? "warning" : "neutral"}>{setting.enabled ? "On" : "Off"}</StatusPill> : null}
+      </div>
+      <p className="ui-muted small">
+        Stands in for Clover until it's connected. Stores ring up orders on it and link members to the order number, and points, refunds and
+        reversals work exactly as they will with Clover. Turn it off before stores start using the real register.
+      </p>
+      {error ? <p className="ui-field__error" role="alert">{error.message}</p>
+        : !setting ? <LoadingState label="Loading" />
+        : canConfigure ? <div><Button variant={setting.enabled ? "secondary" : "primary"} loading={busy} onClick={() => void flip()}>{setting.enabled ? "Turn off" : "Turn on"}</Button></div>
+        : null}
+    </Card>
   );
 }
 

@@ -47,9 +47,24 @@ const store = {
   missingPoints: vi.fn(async (_o: string, _l: string, body: { membershipNumber: string }) => ({ id: "adj1", points: 725, membershipNumber: body.membershipNumber, status: "pending" })),
 };
 
+const demoSale = { id: "00000000-0000-4000-8000-0000000000f6", orderNumber: "1007", currency: "USD",
+  items: [{ name: "Classic", quantity: 2, unitPriceMinor: 550, totalMinor: 1100 }], subtotalMinor: 1100, discountMinor: 0, taxMinor: 0, totalMinor: 1100,
+  refundedMinor: 0, status: "paid", purchasedAt: new Date().toISOString(), member: null, link: null, points: null };
+const register = {
+  demo: false,
+  get: vi.fn(async () => (register.demo ? { provider: "demo", demo: true } : { provider: "clover", demo: false })),
+  demoSales: vi.fn(async () => ({ items: [demoSale] })),
+  ringUp: vi.fn(async (_o: string, _l: string, body: { items: { quantity: number; unitPriceMinor: number }[] }) => {
+    const total = body.items.reduce((t, i) => t + i.quantity * i.unitPriceMinor, 0);
+    return { ...demoSale, id: "00000000-0000-4000-8000-0000000000f7", orderNumber: "1008", subtotalMinor: total, totalMinor: total };
+  }),
+  refund: vi.fn(async () => ({ ...demoSale, status: "refunded", refundedMinor: 1100 })),
+};
+
 function api(locations: Record<string, Permission[]>, orgPerms: Permission[] = []) {
   return {
     checkout,
+    register,
     store,
     organizationBySlug: async () => ORG,
     getLocation: async (_o: string, id: string) => ({
@@ -71,7 +86,7 @@ function api(locations: Record<string, Permission[]>, orgPerms: Permission[] = [
 const renderAt = (path: string, c: TogivaClient) => render(<MemoryRouter initialEntries={[path]}><App config={config} auth={auth} api={c} /></MemoryRouter>);
 const navLabels = () => within(screen.getAllByRole("navigation", { name: "Main" })[0]!).getAllByRole("link").map((a) => a.textContent);
 
-beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); });
+beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); register.demo = false; });
 
 describe("franchise portal", () => {
   it("shows a general manager the store tools their role allows, with live store data", async () => {
@@ -131,6 +146,45 @@ describe("franchise portal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next customer" }));
     await waitFor(() => expect(screen.getByLabelText("Customer code")).toBeTruthy());
     expect(checkout.release).not.toHaveBeenCalled();
+  });
+
+  it("on the demo register, rings up an order and links the member to its number", async () => {
+    register.demo = true;
+    const perms: Permission[] = ["location.read", "customer.identify", "rewards.redeem.verify", "connection.associate"];
+    renderAt("/register", api({ [A]: perms }));
+    await waitFor(() => expect(navLabels()).toContain("Demo register"));
+    fireEvent.click(await screen.findByRole("button", { name: "Add Classic, $5.50" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Classic, $5.50" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Milk Tea (regular), $5.50" }));
+    fireEvent.click(screen.getAllByRole("checkbox", { name: "Reward or deal (free)" })[1]!);
+    expect(screen.getByText("−$5.50")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Take payment" }));
+    await waitFor(() => expect(screen.getByText("1008")).toBeTruthy());
+    expect(register.ringUp.mock.calls[0]![2]).toMatchObject({
+      items: [{ name: "Classic", productRef: "classic", quantity: 2, unitPriceMinor: 550 }, { name: "Milk Tea (regular) (reward or deal)", quantity: 1, unitPriceMinor: 550 }],
+      discountMinor: 550, taxMinor: 0,
+    });
+    expect(screen.getByRole("link", { name: "Link a member" }).getAttribute("href")).toBe("/identify?order=1008");
+    // A cashier can't refund.
+    expect(screen.queryByRole("button", { name: "Refund" })).toBeNull();
+  });
+
+  it("links against the demo register when it is on, offering today's orders", async () => {
+    register.demo = true;
+    renderAt("/identify?order=1008", api({ [A]: ["location.read", "customer.identify", "connection.associate"] }));
+    fireEvent.change(await screen.findByLabelText("Customer code"), { target: { value: "4821" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find member" }));
+    await waitFor(() => expect((screen.getByLabelText("POS order number") as HTMLInputElement).value).toBe("1008"));
+    fireEvent.click(await screen.findByRole("button", { name: "1007 · $11.00" }));
+    fireEvent.click(screen.getByRole("button", { name: "Link order" }));
+    await waitFor(() => expect(screen.getByText("Order linked")).toBeTruthy());
+    expect(checkout.associate.mock.calls[0]![3]).toMatchObject({ provider: "demo", externalOrderId: "1007" });
+  });
+
+  it("hides the demo register when it is off", async () => {
+    renderAt("/", api({ [A]: ["location.read", "customer.identify", "connection.associate"] }));
+    await waitFor(() => expect(register.get).toHaveBeenCalled());
+    expect(navLabels()).not.toContain("Demo register");
   });
 
   it("hands the code back when the cashier is done without linking an order", async () => {

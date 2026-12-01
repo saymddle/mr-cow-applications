@@ -13,6 +13,8 @@ export const franchiseNav: Section[] = [
     items: [
       { to: "/", label: "Today", icon: "store" },
       { to: "/identify", label: "Identify customer", icon: "code", anyOf: ["customer.identify"], scope: "location" },
+      // Only listed while the organization runs on the demo register (see App).
+      { to: "/register", label: "Demo register", icon: "receipt", anyOf: ["connection.associate"], scope: "location" },
       { to: "/loyalty", label: "Loyalty", icon: "wallet", anyOf: ["customer.read_membership", "loyalty.read", "loyalty.adjust.request"], scope: "location" },
       { to: "/transactions", label: "Transactions", icon: "receipt", anyOf: ["transactions.read"], scope: "location" },
     ],
