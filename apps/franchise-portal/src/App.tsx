@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link as RouterLink, Route, Routes, useLocation } from "react-router";
 import type { TogivaClient } from "@mrcow/api-client";
 import {
@@ -7,11 +8,12 @@ import {
 import { apps } from "@mrcow/brand-config";
 import logoUrl from "@mrcow/brand-config/assets/logo.webp";
 import { Button, EmptyState, ErrorState, LoadingState, SidebarShell, ToastProvider, type ShellLink } from "@mrcow/ui";
-import type { StaffMembership } from "@mrcow/shared-types";
+import type { LocationRegister, StaffMembership } from "@mrcow/shared-types";
 import { useActiveLocation } from "./active-location";
 import type { AppConfig } from "./config";
 import { allFranchiseItems, franchiseNav } from "./nav";
 import { plannedScreens } from "./screens/planned";
+import { DemoRegisterScreen } from "./screens/DemoRegister";
 import { IdentifyScreen } from "./screens/Identify";
 import { LoyaltyScreen } from "./screens/Loyalty";
 import { TodayScreen } from "./screens/Today";
@@ -43,12 +45,29 @@ export function OpsBrand({ dark = true }: { dark?: boolean }) {
   );
 }
 
+/** Which register the active store links orders against (null until known or when the user can't link orders). */
+function useRegister(organizationId: string | null, locationId: string | null, canLink: boolean): LocationRegister | null {
+  const { api } = useSession();
+  const [register, setRegister] = useState<LocationRegister | null>(null);
+  useEffect(() => {
+    setRegister(null);
+    if (!organizationId || !locationId || !canLink) return;
+    let live = true;
+    api.register.get(organizationId, locationId).then((r) => { if (live) setRegister(r); }, () => {});
+    return () => { live = false; };
+  }, [api, organizationId, locationId, canLink]);
+  return register;
+}
+
 function Portal() {
   const { session, organization, signOut } = useSession();
   const { pathname } = useLocation();
   const membership = session.status === "signed_in" && organization.status === "ready" ? staffMembershipFor(session.me, organization.organization.id) : undefined;
   const stores = locationsWith(membership);
   const [activeLocationId, setActiveLocationId] = useActiveLocation(stores.map((s) => s.locationId));
+  const registerItem = allFranchiseItems.find((i) => i.to === "/register")!;
+  const register = useRegister(organization.status === "ready" ? organization.organization.id : null, activeLocationId,
+    isNavItemVisible(registerItem, { membership, activeLocationId }));
 
   if (organization.status === "loading") return <LoadingState />;
   if (organization.status === "error") return <div className="centered"><ErrorState message={organization.error.message} requestId={organization.error.requestId} /></div>;
@@ -63,7 +82,7 @@ function Portal() {
     );
 
   const ctx = { membership, activeLocationId };
-  const sections = franchiseNav.map((s) => ({ label: s.label, items: visibleNav(s.items, ctx) }));
+  const sections = franchiseNav.map((s) => ({ label: s.label, items: visibleNav(s.items, ctx).filter((i) => i.to !== "/register" || register?.demo) }));
   const store = stores.find((s) => s.locationId === activeLocationId);
 
   return (
@@ -95,7 +114,13 @@ function Portal() {
         <Route index element={<TodayScreen membership={membership!} locationId={activeLocationId!} organizationId={organization.organization.id} />} />
         <Route path="identify" element={
           <Guard membership={membership} activeLocationId={activeLocationId} item={allFranchiseItems.find((i) => i.to === "/identify")!}>
-            <IdentifyScreen organizationId={organization.organization.id} locationId={activeLocationId!} membership={membership!} />
+            <IdentifyScreen organizationId={organization.organization.id} locationId={activeLocationId!} membership={membership!} register={register} />
+          </Guard>} />
+        <Route path="register" element={
+          <Guard membership={membership} activeLocationId={activeLocationId} item={registerItem}>
+            {register?.demo ? <DemoRegisterScreen organizationId={organization.organization.id} locationId={activeLocationId!} membership={membership!} />
+              : register ? <EmptyState title="Demo register is off">This store links orders to the register it's connected to.</EmptyState>
+              : <LoadingState />}
           </Guard>} />
         <Route path="loyalty" element={
           <Guard membership={membership} activeLocationId={activeLocationId} item={allFranchiseItems.find((i) => i.to === "/loyalty")!}>

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router";
 import { TogivaApiError } from "@mrcow/api-client";
 import { hasLocationPermission, useSession } from "@mrcow/auth";
-import type { CheckoutOrder, ConnectionCodeReservation, StaffMembership, TransactionAssociation } from "@mrcow/shared-types";
+import type { CheckoutOrder, ConnectionCodeReservation, DemoSale, LocationRegister, StaffMembership, TransactionAssociation } from "@mrcow/shared-types";
 import { Button, Card, EmptyState, Field, LoadingState, PageHeader, StatusPill } from "@mrcow/ui";
 
-/** The POS the stores use. Orders are linked by the number the POS prints on the ticket. */
-const POS_PROVIDER = "clover";
+/** The POS the stores will use, until the store reports which register it's on. Orders are linked by the number the POS prints on the ticket. */
+const DEFAULT_POS_PROVIDER = "clover";
 
 type CheckoutItem = CheckoutOrder["items"][number];
 
@@ -48,8 +49,10 @@ export function dealTerms(d: NonNullable<CheckoutItem["deal"]>): string {
  * their order for this store, applies them in the POS and marks each applied,
  * then links the POS order so the purchase earns points.
  */
-export function IdentifyScreen({ organizationId, locationId, membership }: { organizationId: string; locationId: string; membership: StaffMembership }) {
+export function IdentifyScreen({ organizationId, locationId, membership, register = null }: { organizationId: string; locationId: string; membership: StaffMembership; register?: LocationRegister | null }) {
   const { api } = useSession();
+  const [params] = useSearchParams();
+  const provider = register?.provider ?? DEFAULT_POS_PROVIDER;
   const canApply = hasLocationPermission(membership, locationId, "rewards.redeem.verify");
   const canLink = hasLocationPermission(membership, locationId, "connection.associate");
 
@@ -58,14 +61,20 @@ export function IdentifyScreen({ organizationId, locationId, membership }: { org
   const [order, setOrder] = useState<CheckoutOrder | null>(null);
   const [orderError, setOrderError] = useState<TogivaApiError | null>(null);
   const [linked, setLinked] = useState<TransactionAssociation | null>(null);
-  const [orderNumber, setOrderNumber] = useState("");
+  const [orderNumber, setOrderNumber] = useState(params.get("order") ?? "");
+  const [demoSales, setDemoSales] = useState<DemoSale[]>([]);
   const [error, setError] = useState<TogivaApiError | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const keys = useRef({ lookup: crypto.randomUUID(), link: crypto.randomUUID() });
   const codeInput = useRef<HTMLInputElement>(null);
 
   // Switching stores starts over.
-  useEffect(() => reset(), [locationId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    reset();
+    // Arriving from the demo register with an order number fills it in.
+    const fromRegister = params.get("order");
+    if (fromRegister) setOrderNumber(fromRegister);
+  }, [locationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadOrder = async (reservationId: string) => {
     if (!canApply) return;
@@ -116,7 +125,7 @@ export function IdentifyScreen({ organizationId, locationId, membership }: { org
     setError(null);
     try {
       setLinked(await api.checkout.associate(organizationId, locationId, member.reservationId, {
-        method: "order_reference", provider: POS_PROVIDER, externalOrderId: orderNumber.trim(), idempotencyKey: keys.current.link,
+        method: "order_reference", provider, externalOrderId: orderNumber.trim(), idempotencyKey: keys.current.link,
       }));
     } catch (err) {
       setError(asApiError(err));
@@ -125,6 +134,18 @@ export function IdentifyScreen({ organizationId, locationId, membership }: { org
       setBusy(null);
     }
   };
+
+  // On the demo register, offer today's unlinked sales so the cashier can pick the order.
+  useEffect(() => {
+    setDemoSales([]);
+    if (!register?.demo || !member || !canLink) return;
+    let live = true;
+    api.register.demoSales(organizationId, locationId).then((r) => {
+      const today = new Date().toDateString();
+      if (live) setDemoSales(r.items.filter((x) => !x.member && x.status === "paid" && new Date(x.purchasedAt).toDateString() === today).slice(0, 6));
+    }, () => {});
+    return () => { live = false; };
+  }, [api, register?.demo, member, canLink, organizationId, locationId]);
 
   function reset() {
     setCode(""); setMember(null); setOrder(null); setOrderError(null); setLinked(null); setOrderNumber(""); setError(null); setBusy(null);
@@ -205,12 +226,24 @@ export function IdentifyScreen({ organizationId, locationId, membership }: { org
                 {linked ? (
                   <>
                     <StatusPill tone="success">Order linked</StatusPill>
-                    <p className="ui-muted small">POS order {linked.externalOrderId}. Points arrive once the POS confirms the sale.</p>
+                    <p className="ui-muted small">{register?.demo ? "Demo register" : "POS"} order {linked.externalOrderId}. Points arrive once the {register?.demo ? "register" : "POS"} confirms the sale, usually within a minute.</p>
                   </>
                 ) : (
                   <form className="ui-stack" onSubmit={(e) => void link(e)}>
-                    <Field label="POS order number" hint="From the receipt or the order screen, after payment." autoComplete="off"
+                    <Field label="POS order number" hint={register?.demo ? "From the Demo register, after payment." : "From the receipt or the order screen, after payment."} autoComplete="off"
                       value={orderNumber} onChange={(e) => setOrderNumber(e.target.value)} />
+                    {demoSales.length ? (
+                      <div className="ui-stack demo-picks">
+                        <p className="ui-muted small">Today's demo register orders</p>
+                        <div className="ui-row">
+                          {demoSales.map((d) => (
+                            <Button key={d.id} size="sm" variant={orderNumber === d.orderNumber ? "primary" : "secondary"} onClick={() => setOrderNumber(d.orderNumber)}>
+                              {d.orderNumber} · {money(d.totalMinor, d.currency)}
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
                     <Button type="submit" loading={busy === "link"} disabled={!orderNumber.trim() || busy !== null}>Link order</Button>
                   </form>
                 )}
